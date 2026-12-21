@@ -8,7 +8,7 @@ export default async function handler(req: any, res: any) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ error: 'Invalid search coordinates.' });
   try {
     const url = new URL('https://api.openchargemap.io/v3/poi/');
-    url.search = new URLSearchParams({ output: 'json', latitude: String(lat), longitude: String(lng), distance: String(radius), distanceunit: 'KM', maxresults: '50', compact: 'true', verbose: 'false' }).toString();
+    url.search = new URLSearchParams({ output: 'json', latitude: String(lat), longitude: String(lng), distance: String(radius), distanceunit: 'KM', maxresults: '100', compact: 'true', verbose: 'false' }).toString();
     const response = await fetch(url, { headers: { 'X-API-Key': key, Accept: 'application/json', 'User-Agent': 'EVIO/1.0 public charger discovery' } });
     if (!response.ok) {
       console.error('OCM request failed:', response.status);

@@ -154,7 +154,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
             <span style="background-color: ${color}; color: white;" class="px-1 py-0.2 rounded text-[9px] uppercase font-bold">
               ${badgeLabel}
             </span>
-            <span>${charger.powerKw} kW</span>
+            <span>${charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Power n/a'}</span>
           </div>
           <div style="border-top-color: ${color};" 
                class="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[6px] mx-auto"></div>
@@ -177,7 +177,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
               ${isPublic ? (charger.operatorBrand || 'PUBLIC FAST STATION') : 'EVIO COMMUNITY HUB'}
             </span>
             <span style="font-size: 10px; font-family: monospace; color: #64748B;">
-              ${charger.powerKw} kW
+              ${charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Power n/a'}
             </span>
           </div>
 

@@ -79,9 +79,16 @@ export const DriverView: React.FC<DriverViewProps> = ({
   };
 
   const filteredChargers = useMemo(() => {
+    const distanceBetween = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+      const rad = (n: number) => n * Math.PI / 180;
+      const dLat = rad(bLat - aLat); const dLng = rad(bLng - aLng);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLng / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    };
     return chargers
       .filter(c => {
         if (c.listingStatus !== 'live') return false;
+        if (distanceBetween(userCoords[0], userCoords[1], c.lat, c.lng) > filters.radiusKm) return false;
 
         if (filters.searchQuery) {
           const q = filters.searchQuery.toLowerCase();
@@ -108,6 +115,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
         return true;
       })
       .sort((a, b) => {
+        if (filters.sortBy === 'nearest') return distanceBetween(userCoords[0], userCoords[1], a.lat, a.lng) - distanceBetween(userCoords[0], userCoords[1], b.lat, b.lng);
         if (filters.sortBy === 'cheapest') {
           return a.priceRate - b.priceRate;
         }
@@ -119,7 +127,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
         }
         return 0;
       });
-  }, [chargers, filters]);
+  }, [chargers, filters, userCoords]);
 
   return (
     <div className="space-y-5">

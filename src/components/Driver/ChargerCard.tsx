@@ -51,9 +51,10 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
         {/* Photo & Status Banner */}
         <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-[#F1F5F9]">
           <img 
-            src={charger.photos[0] || 'https://images.unsplash.com/photo-1558441719-798481498b3f?w=800'} 
+            src={charger.photos[0] || '/icons/charger-placeholder.svg'} 
             alt={charger.title} 
             className="w-full h-full object-cover"
+            onError={event => { event.currentTarget.src = '/icons/charger-placeholder.svg'; }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
           
@@ -91,7 +92,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
           {/* Power kW Pill */}
           <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md border border-[#BAE6FD] px-2.5 py-1 rounded-xl flex items-center gap-1 text-[#0284C7] font-mono font-bold text-xs shadow-xs">
             <Zap className="w-3.5 h-3.5 fill-[#0284C7]" />
-            <span>{charger.powerKw} kW</span>
+            <span>{charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Power n/a'}</span>
           </div>
 
           {/* Bottom telemetry on card image */}
@@ -101,7 +102,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
               <span>{distanceKm} km (~6 min drive)</span>
             </div>
             <div className="flex items-center gap-1 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-lg border border-white/20 text-[11px] font-mono">
-              <span className="text-[#4ADE80] font-bold">{charger.hostRating.toFixed(1)}</span>
+              <span className="text-[#4ADE80] font-bold">{charger.hostRating > 0 ? charger.hostRating.toFixed(1) : '—'}</span>
               <span className="text-[#CBD5E1]">({charger.hostReviewsCount} reviews)</span>
             </div>
           </div>
@@ -168,7 +169,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
         <div>
           <div className="flex items-baseline gap-1">
             <span className="font-mono text-xl font-bold text-[#0F172A] tracking-tight">
-              {formatCurrency(charger.priceRate)}
+              {charger.priceRate > 0 ? formatCurrency(charger.priceRate) : 'Price not listed'}
             </span>
             <span className="text-xs text-[#64748B] font-mono">
               / {charger.pricingType === 'per-kwh' ? 'kWh' : 'hour'}
