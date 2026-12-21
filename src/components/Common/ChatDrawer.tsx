@@ -38,10 +38,6 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ onClose }) => {
             <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span>
             <span className="text-xs font-mono font-bold text-[#0F172A] uppercase">Host & Driver Direct Chat</span>
           </div>
-          <div className="flex items-center gap-1 text-[11px] font-mono text-[#64748B] mt-0.5">
-            <ShieldCheck className="w-3 h-3 text-[#16A34A]" />
-            <span>Encrypted in-app transmission</span>
-          </div>
         </div>
 
         <button

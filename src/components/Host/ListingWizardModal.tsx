@@ -38,10 +38,7 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
   const [currentStep, setCurrentStep] = useState<number>(1);
   const totalSteps = 7;
 
-  const [photos, setPhotos] = useState<string[]>([
-    'https://images.unsplash.com/photo-1563720223185-11003d516935?w=800',
-    'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800',
-  ]);
+  const [photos, setPhotos] = useState<string[]>([]);
   const [photoInput, setPhotoInput] = useState('');
 
   const [title, setTitle] = useState('');
@@ -342,36 +339,6 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
                   <Upload className="w-6 h-6 text-[#0284C7] mb-1.5 group-hover:scale-110 transition-transform" />
                   <span className="text-xs font-mono font-bold text-[#0284C7]">Upload from Device</span>
                   <span className="text-[10px] text-[#64748B] font-mono mt-0.5">Click to choose image files</span>
-                </div>
-              </div>
-
-              {/* Quick sample photo presets for instant testing */}
-              <div className="pt-1">
-                <span className="block text-[10px] font-mono text-[#64748B] uppercase font-bold mb-1.5">
-                  Or add verified EV sample photos in 1 click:
-                </span>
-                <div className="flex flex-wrap gap-2 text-xs font-mono">
-                  <button
-                    type="button"
-                    onClick={() => setPhotos(prev => [...prev, 'https://images.unsplash.com/photo-1563720223185-11003d516935?w=800'])}
-                    className="px-2.5 py-1 bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0284C7] hover:bg-[#F0F9FF] text-[#0284C7] rounded-lg text-[11px]"
-                  >
-                    + Wallbox Charger
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPhotos(prev => [...prev, 'https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800'])}
-                    className="px-2.5 py-1 bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0284C7] hover:bg-[#F0F9FF] text-[#0284C7] rounded-lg text-[11px]"
-                  >
-                    + Charging Bay
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPhotos(prev => [...prev, 'https://images.unsplash.com/photo-1617788138017-80ad40651399?w=800'])}
-                    className="px-2.5 py-1 bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0284C7] hover:bg-[#F0F9FF] text-[#0284C7] rounded-lg text-[11px]"
-                  >
-                    + Plug Connector
-                  </button>
                 </div>
               </div>
 

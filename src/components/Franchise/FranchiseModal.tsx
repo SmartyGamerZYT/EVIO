@@ -219,9 +219,7 @@ export const FranchiseModal: React.FC<FranchiseModalProps> = ({ onClose }) => {
                   Factory-Direct Wholesale
                 </span>
               </div>
-              <p className="text-xs text-[#64748B] font-mono">
-                Set up an EV charging hub with OEM bulk hardware discounts. The Supervisor reviews your site and quotes tailored wholesale rates.
-              </p>
+              
             </div>
           </div>
 
@@ -346,7 +344,7 @@ export const FranchiseModal: React.FC<FranchiseModalProps> = ({ onClose }) => {
               </div>
 
               <div className="flex items-center justify-between text-[10px] text-[#64748B] font-mono">
-                <span>Drag the pin to mark your exact land parcel or highway shoulder</span>
+                
                 <span className="text-[#0284C7] font-bold">Coordinates: {pinCoords[0].toFixed(5)}, {pinCoords[1].toFixed(5)}</span>
               </div>
             </div>

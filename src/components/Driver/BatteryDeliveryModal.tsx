@@ -259,9 +259,7 @@ export const BatteryDeliveryModal: React.FC<BatteryDeliveryModalProps> = ({ onCl
                   On-Demand
                 </span>
               </h2>
-              <p className="text-xs text-[#64748B] font-mono">
-                Discharged on the road? The nearest Hub dispatches a fresh 100% charged battery pack.
-              </p>
+              
             </div>
           </div>
 
@@ -397,7 +395,7 @@ export const BatteryDeliveryModal: React.FC<BatteryDeliveryModalProps> = ({ onCl
               </div>
               
               <div className="flex items-center justify-between text-[10px] text-[#64748B] font-mono">
-                <span>Drag pin to reposition exact delivery drop point</span>
+                
                 <span className="text-[#0284C7] font-bold">Coordinates: {pinCoords[0].toFixed(5)}, {pinCoords[1].toFixed(5)}</span>
               </div>
             </div>
@@ -441,9 +439,6 @@ export const BatteryDeliveryModal: React.FC<BatteryDeliveryModalProps> = ({ onCl
                 <div className="text-right">
                   <span className="text-[#16A34A] font-bold block">
                     ETA ~{Math.max(10, Math.round((nearestHub.distanceKm || 2) * 4.5))} Mins
-                  </span>
-                  <span className="text-[10px] text-[#64748B]">
-                    {nearestHub.batteryStockCount || 8} Charged Packs Ready
                   </span>
                 </div>
               </div>

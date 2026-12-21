@@ -403,16 +403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loginUser = (user: UserProfile) => {
     setCurrentUser(user);
-    setNotifications(prev => [
-      {
-        id: `notif-${Date.now()}`,
-        title: 'Authentication Verified',
-        desc: `Session initialized for ${user.name} (${user.role.toUpperCase()}).`,
-        time: 'Just now',
-        read: false,
-      },
-      ...prev
-    ]);
+
   };
 
   const toggleSavedCharger = (chargerId: string) => {

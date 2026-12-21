@@ -65,9 +65,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({ onClose })
               AI Telemetry & Trip Advisor
             </span>
           </div>
-          <span className="text-[10px] font-mono text-[#16A34A] font-bold block mt-0.5">
-            [ONLINE] OpenRouter Gemini 2.0 Flash / Energy AI
-          </span>
+          
         </div>
 
         <button

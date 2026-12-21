@@ -28,9 +28,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
       {/* Header */}
       <div className="bg-white border border-[#BAE6FD] rounded-card p-6 shadow-sm">
         <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">Charging Sessions & Telemetry Log</h1>
-        <p className="text-xs text-[#64748B] mt-1">
-          Monitor active vehicle charging telemetry, review past kWh consumption, and download certified tax receipts.
-        </p>
+        
       </div>
 
       {/* Pending Approval Banner */}

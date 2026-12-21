@@ -263,9 +263,7 @@ export const V2VReverseChargingModal: React.FC<V2VReverseChargingModalProps> = (
                   <span>{liveActiveDrivers.length} Online Drivers in Radar</span>
                 </span>
               </div>
-              <p className="text-xs text-[#64748B] font-mono">
-                Peer-to-peer vehicle-to-vehicle bidirectional power transfer. Real-time background active driver network.
-              </p>
+              
             </div>
           </div>
 
@@ -431,7 +429,7 @@ export const V2VReverseChargingModal: React.FC<V2VReverseChargingModalProps> = (
               </div>
               
               <div className="flex items-center justify-between text-[10px] text-[#64748B] font-mono">
-                <span>Red beacon = Your vehicle | Blue pins = Passing EV drivers with website open in background</span>
+                
                 <span className="text-[#0284C7] font-bold">GPS: {userCoords[0].toFixed(4)}, {userCoords[1].toFixed(4)}</span>
               </div>
             </div>

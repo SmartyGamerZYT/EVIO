@@ -53,7 +53,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({ onClose }) => {
           <div className="font-mono text-[32px] font-bold text-[#0F172A] tracking-tight">
             {formatCurrency(currentUser?.walletBalance || 0)}
           </div>
-          <p className="text-xs text-[#64748B] mt-1 font-mono">Available for 1-click EV charging sessions.</p>
+          
         </div>
 
         {/* Top-up controls */}

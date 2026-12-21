@@ -447,9 +447,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
                   <ZapOff className="w-6 h-6 text-[#0284C7]" />
                 </div>
                 <h4 className="text-sm font-bold text-[#0F172A] font-mono">No Charging Nodes Connected</h4>
-                <p className="text-xs text-[#64748B] max-w-md mt-1 font-sans">
-                  You have not added any charging stations yet. This prototype chart uses simulated activity; live charger hardware telemetry is not connected.
-                </p>
+                
                 <button
                   onClick={onOpenListingWizard}
                   className="mt-3.5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold font-mono transition-all shadow-sm"
@@ -536,7 +534,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
               <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-[#64748B]">
                 <CheckCircle2 className="w-6 h-6 text-[#16A34A] mx-auto mb-2 opacity-80" />
                 <p>Zero pending booking requests.</p>
-                <p className="text-[11px] mt-1 text-[#94A3B8] font-mono">Incoming driver slots appear here for host acceptance.</p>
+                
               </div>
             ) : (
               <div className="space-y-3">
@@ -593,7 +591,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
               <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-[#64748B]">
                 <CheckCircle2 className="w-6 h-6 text-[#16A34A] mx-auto mb-2 opacity-80" />
                 <p>No active battery delivery orders.</p>
-                <p className="text-[11px] mt-1 text-[#94A3B8] font-mono">Drivers with removable batteries requesting delivery will appear here.</p>
+                
               </div>
             ) : (
               <div className="space-y-3">
