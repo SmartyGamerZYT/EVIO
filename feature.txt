@@ -1,0 +1,107 @@
+🔐 Authentication & Onboarding
+Email / phone  login
+Google sign-in
+Role selection at signup — Host (has a charger) or Driver (needs charging)
+Profile setup — name, photo, EV model, connector type they use
+ID / vehicle verification for trust & safety
+🗺️ Map & Discovery (Driver Side)
+Live map with charger pins (color-coded by availability)
+Cluster pins when zoomed out
+Real-time availability status — Available / In Use / Offline
+Distance radius slider (1 km → 50 km)
+Search by area / city / landmark
+“Near me” one-tap button using GPS
+Route-based search — enter your destination and see chargers along the way
+Estimated travel time to each charger pin
+🔍 Filter & Sort System
+Connector type — Type 1, Type 2, CCS, CHAdeMO, GB/T
+Power output — slow (3–7 kW), fast (11–22 kW), rapid (50 kW+)
+Price — cheapest first, free chargers only
+Nearest first
+Rating — highest rated first
+Availability — available right now only
+Amenities nearby — parking, café, restroom, shade/covered
+Open 24/7 toggle
+Instant book vs request-to-book toggle
+📋 Charger Listing (Host Side)
+Photo upload — multiple photos of charger, cable, parking spot
+Exact location pin on map (not shown publicly until booked, for privacy)
+Charger specs — watt output, connector type, cable length, simultaneous slots
+Pricing model — per kWh, per hour, or flat session fee
+Availability schedule — set days and hours they’re open
+Access instructions — gate code, parking notes, etc.
+Amenities — WiFi, restroom, waiting area, covered parking
+Instant booking toggle vs manual approval
+Max session duration limit
+Auto-pause listing when host is away (vacation mode)
+📅 Booking & Scheduling
+Real-time slot booking with calendar picker
+Instant confirmation or host approval flow
+Booking timer — session auto-ends after selected time
+Extend session request (if slot is free)
+Cancel & reschedule with policy rules
+Pre-booking check — connector compatibility warning if mismatch
+Waitlist for a busy charger
+💳 Payments & Earnings
+In-app wallet (top-up & pay)
+UPI, card, net banking, and international payment support
+Per-session invoice / receipt
+Host earnings dashboard — daily, weekly, monthly breakdown
+Instant or weekly payout to bank account
+Platform commission display (so hosts know exactly what they earn)
+Promo codes & referral credits
+Subscription plan for frequent drivers (flat monthly fee for X sessions)
+⭐ Reviews & Trust
+Driver rates host after each session (stars + comment)
+Host rates driver (for responsible use)
+Verified badge for hosts with 10+ successful sessions
+Response rate & acceptance rate shown on host profile
+Report a charger (faulty, misrepresented, unsafe)
+Photo evidence upload on disputes
+💬 Communication
+In-app chat between driver and host (no phone number shared)
+Automated messages — booking confirmed, driver en route, session started/ended
+Push notifications for all key events
+SMS fallback for no-internet situations
+📊 Host Dashboard
+Live view — who’s charging right now
+Total sessions, total kWh delivered, total earnings
+Charger health log — uptime, reported issues
+Calendar view of upcoming bookings
+Payout history
+Toggle charger on/off instantly
+🚗 Driver Dashboard
+Charging history — location, kWh, cost, duration
+Favourite chargers list
+Saved home & work locations
+Active session tracker — live % progress, estimated time to full charge
+Spending summary by week/month
+EV range estimator — enter battery %, get suggested chargers within range
+🔔 Smart Features (Extra Value)
+Route Planner — enter A to B, auto-suggest charging stops based on your EV’s range
+Charger health score — based on uptime, reviews, and reports
+“Arrive & Charge” mode — host unlocks charger remotely when driver arrives
+Smart notifications — “Your favourite charger is now free”
+Carbon savings tracker — show drivers how much CO₂ they’ve saved vs petrol
+Price alert — notify when a charger drops below ₹X/kWh
+EV community feed — tips, road trip stories, new charger announcements
+🛡️ Safety & Compliance
+Charger listing approval process (admin reviews before going live)
+Electrical safety certification upload by host
+Emergency contact feature during a session
+Session insurance option (small add-on fee)
+Fraud detection on payments
+🏆 Gamification & Retention
+Driver streak rewards — charge 5 times this month, get a free session
+Host leaderboard — top earners in your city
+Badges — “Eco Warrior”, “Power Host”, “Road Tripper”
+Referral programme — invite a friend, both get ₹100 credit
+Level system — new hosts start at Bronze, unlock benefits at Silver/Gold
+🌐 Admin Panel (Your Side)
+Approve / reject charger listings
+View all users, bookings, disputes
+Revenue & commission dashboard
+City-wise charger density heatmap
+Fraud flags and ban management
+Promo code creator
+Push notification broadcaster

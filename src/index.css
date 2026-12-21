@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #F4F1EA;
+  --ink-primary: #1C1917;
+  --accent-lime: #A3E635;
+  --ink-muted: rgba(28,25,23,.65);
+  --border-subtle: rgba(28,25,23,.15);
+  --surface: #F4F1EA;
+  --surface-raised: #FAF8F3;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #171815;
+  --ink-primary: #F4F1EA;
+  --accent-lime: #A3E635;
+  --ink-muted: rgba(244,241,234,.68);
+  --border-subtle: rgba(244,241,234,.16);
+  --surface: #171815;
+  --surface-raised: #22231F;
+}
+
+html[data-theme="light"] body { background: var(--bg-canvas); color: var(--ink-primary); }
+html[data-theme="dark"] body { background: var(--bg-canvas); color: var(--ink-primary); }
+
+/* Shared surface and typography treatment for existing dashboard utility classes. */
+html[data-theme="light"] [class~="bg-white"], html[data-theme="light"] [class~="bg-[#F8FAFC]"] { background-color: var(--surface-raised) !important; }
+html[data-theme="light"] [class~="text-[#0F172A]"], html[data-theme="light"] [class~="text-slate-900"] { color: var(--ink-primary) !important; }
+html[data-theme="light"] [class~="text-[#64748B]"], html[data-theme="light"] [class~="text-slate-600"] { color: var(--ink-muted) !important; }
+html[data-theme="light"] [class~="border-[#BAE6FD]"], html[data-theme="light"] [class~="border-[#CBD5E1]"], html[data-theme="light"] [class~="border-[#E2E8F0]"] { border-color: var(--border-subtle) !important; }
+
+html[data-theme="dark"] [class~="bg-white"], html[data-theme="dark"] [class~="bg-[#F8FAFC]"], html[data-theme="dark"] [class~="bg-[#F0F9FF]"], html[data-theme="dark"] [class~="bg-[#E0F2FE]"] { background-color: var(--surface-raised) !important; }
+html[data-theme="dark"] [class~="text-[#0F172A]"], html[data-theme="dark"] [class~="text-slate-900"], html[data-theme="dark"] [class~="text-[#334155]"] { color: var(--ink-primary) !important; }
+html[data-theme="dark"] [class~="text-[#64748B]"], html[data-theme="dark"] [class~="text-slate-600"], html[data-theme="dark"] [class~="text-[#475569]"] { color: var(--ink-muted) !important; }
+html[data-theme="dark"] [class~="border-[#BAE6FD]"], html[data-theme="dark"] [class~="border-[#CBD5E1]"], html[data-theme="dark"] [class~="border-[#E2E8F0]"] { border-color: var(--border-subtle) !important; }
+html[data-theme="dark"] input, html[data-theme="dark"] textarea, html[data-theme="dark"] select { background-color: #22231F !important; color: var(--ink-primary) !important; border-color: var(--border-subtle) !important; }
+html[data-theme="dark"] [class~="bg-slate-50"] { background-color: var(--bg-canvas) !important; }
+html[data-theme="dark"] .landing-page { background: var(--bg-canvas) !important; color: var(--ink-primary) !important; }
+html[data-theme="dark"] .landing-page header, html[data-theme="dark"] .landing-page section[id="how-it-works"], html[data-theme="dark"] .landing-page article, html[data-theme="dark"] .landing-page [class~="bg-white"] { background-color: var(--surface-raised) !important; }
+html[data-theme="dark"] .landing-page h1, html[data-theme="dark"] .landing-page h2, html[data-theme="dark"] .landing-page h3, html[data-theme="dark"] .landing-page p, html[data-theme="dark"] .landing-page nav a, html[data-theme="dark"] .landing-page footer { color: var(--ink-primary) !important; }
+html[data-theme="dark"] .landing-page [class*="border-[#"] { border-color: var(--border-subtle) !important; }
+html[data-theme="dark"] .landing-page [class*="bg-[#"] { background-color: var(--surface-raised) !important; }
+
+@layer base {
+  body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    font-family: 'Inter', sans-serif;
+  }
+}
+
+/* Custom scrollbar for light dashboard */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Leaflet light theme adjustments & stacking context isolation */
+.leaflet-container {
+  background-color: #F0F9FF !important;
+  font-family: 'Inter', sans-serif !important;
+  isolation: isolate;
+  z-index: 1 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  border: 1px solid #BAE6FD !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 25px -5px rgba(2, 132, 199, 0.15) !important;
+}
+
+.leaflet-popup-tip {
+  background-color: #FFFFFF !important;
+  border: 1px solid #BAE6FD !important;
+}

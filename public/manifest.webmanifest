@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "EVIO EV Charging Network",
+  "short_name": "EVIO",
+  "description": "Discover EV chargers and manage your charging network.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0284C7",
+  "icons": [
+    { "src": "/icons/evio.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

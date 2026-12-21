@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+*.local
+.vscode
+.env
+.env.*
+!.env.example
+database config.txt
+Api.txt
