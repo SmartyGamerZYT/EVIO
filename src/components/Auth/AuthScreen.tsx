@@ -59,12 +59,18 @@ export const AuthScreen: React.FC<{ initialMode?: 'signin' | 'signup'; onBack?: 
     try {
       const result = await neonAuthClient.signIn.social({ provider: 'google', callbackURL: window.location.origin });
       if (result.error) throw new Error(result.error.message || 'Google sign-in failed.');
-    } catch (err) { setError(err instanceof Error ? err.message : 'Google sign-in failed.'); setLoading(false); }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Google sign-in failed.';
+      setError(/fetch|network|cors/i.test(message)
+        ? 'Could not reach Neon Auth. Add this exact site origin, including https://, to Neon Auth trusted domains. Then confirm Google is enabled and its callback URL matches Google Cloud.'
+        : message);
+      setLoading(false);
+    }
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 flex items-center justify-center">
-      <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 sm:p-9 shadow-xl shadow-slate-900/5">
+    <main className="auth-page min-h-screen bg-[#F4F1EA] px-4 py-8 flex items-center justify-center">
+      <section className="auth-card w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 sm:p-9">
         <div className="mb-4 flex justify-end"><ThemeToggle /></div>
         {onBack && <button type="button" onClick={onBack} className="mb-5 text-sm font-medium text-sky-700 hover:underline">← Back to EVIO</button>}
         <div className="mb-7 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white"><Zap className="h-6 w-6 fill-current" /></div>

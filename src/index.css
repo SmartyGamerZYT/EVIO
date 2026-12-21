@@ -44,6 +44,39 @@ html[data-theme="dark"] .landing-page h1, html[data-theme="dark"] .landing-page 
 html[data-theme="dark"] .landing-page [class*="border-[#"] { border-color: var(--border-subtle) !important; }
 html[data-theme="dark"] .landing-page [class*="bg-[#"] { background-color: var(--surface-raised) !important; }
 
+/* Editorial landing/auth surfaces: warm canvas, espresso ink, lime actions. */
+html[data-theme="light"] .landing-page, html[data-theme="light"] .auth-page { background: #F4F1EA !important; color: #1C1917 !important; }
+html[data-theme="light"] .landing-page header, html[data-theme="light"] .landing-page article, html[data-theme="light"] .landing-page section[id="how-it-works"], html[data-theme="light"] .auth-card { background: #F4F1EA !important; box-shadow: none !important; border-color: rgba(28,25,23,.55) !important; }
+html[data-theme="light"] .landing-page h1, html[data-theme="light"] .landing-page h2, html[data-theme="light"] .landing-page h3, html[data-theme="light"] .landing-page p, html[data-theme="light"] .landing-page nav a, html[data-theme="light"] .landing-page footer, html[data-theme="light"] .auth-card h1, html[data-theme="light"] .auth-card label { color: #1C1917 !important; }
+html[data-theme="light"] .landing-page button.bg-\[\#1C1917\] { background: #1C1917 !important; color: #F4F1EA !important; }
+html[data-theme="light"] .landing-page button.bg-\[\#A3E635\], html[data-theme="light"] .auth-card form > button { background: #A3E635 !important; color: #1C1917 !important; border: 1px solid #1C1917 !important; }
+html[data-theme="light"] .auth-card input { background: #FAF8F3 !important; border-color: rgba(28,25,23,.65) !important; color: #1C1917 !important; }
+
+html[data-theme="dark"] .landing-page, html[data-theme="dark"] .auth-page { background: #1C1917 !important; color: #F4F1EA !important; }
+html[data-theme="dark"] .landing-page header, html[data-theme="dark"] .landing-page article, html[data-theme="dark"] .landing-page section[id="how-it-works"], html[data-theme="dark"] .auth-card { background: #25231F !important; color: #F4F1EA !important; border-color: rgba(244,241,234,.4) !important; box-shadow: none !important; }
+html[data-theme="dark"] .landing-page h1, html[data-theme="dark"] .landing-page h2, html[data-theme="dark"] .landing-page h3, html[data-theme="dark"] .landing-page p, html[data-theme="dark"] .landing-page nav a, html[data-theme="dark"] .landing-page footer, html[data-theme="dark"] .auth-card h1, html[data-theme="dark"] .auth-card label { color: #F4F1EA !important; }
+html[data-theme="dark"] .landing-page button.bg-\[\#A3E635\], html[data-theme="dark"] .auth-card form > button { background: #A3E635 !important; color: #1C1917 !important; border: 1px solid #A3E635 !important; }
+html[data-theme="dark"] .auth-card input { background: #1C1917 !important; border-color: rgba(244,241,234,.4) !important; color: #F4F1EA !important; }
+
+/* Apply the requested three-color palette to legacy dashboard utility classes. */
+html[data-theme="light"] [class*="bg-[#"] { background-color: #F4F1EA !important; }
+html[data-theme="light"] [class*="text-[#0F172A"], html[data-theme="light"] [class*="text-[#0284C7"], html[data-theme="light"] [class*="text-[#0369A1"], html[data-theme="light"] [class*="text-[#16A34A"], html[data-theme="light"] [class*="text-[#15803D"], html[data-theme="light"] [class*="text-[#D97706"], html[data-theme="light"] [class*="text-[#DC2626"], html[data-theme="light"] [class*="text-[#E11D48"] { color: #1C1917 !important; }
+html[data-theme="light"] [class*="text-[#64748B"], html[data-theme="light"] [class*="text-[#475569"], html[data-theme="light"] [class*="text-[#94A3B8"], html[data-theme="light"] [class*="text-[#334155"] { color: rgba(28,25,23,.65) !important; }
+html[data-theme="light"] [class*="border-[#"] { border-color: rgba(28,25,23,.35) !important; }
+html[data-theme="light"] [class*="bg-[#0284C7"], html[data-theme="light"] [class*="bg-[#0369A1"], html[data-theme="light"] [class*="bg-[#16A34A"], html[data-theme="light"] [class*="bg-[#15803D"], html[data-theme="light"] [class*="bg-[#32D74B"], html[data-theme="light"] [class*="bg-[#00E5FF"] { background-color: #A3E635 !important; color: #1C1917 !important; }
+html[data-theme="light"] [class*="hover:bg-[#0284C7"]:hover, html[data-theme="light"] [class*="hover:bg-[#0369A1"]:hover { background-color: #A3E635 !important; }
+html[data-theme="light"] [class*="bg-[#FEF"], html[data-theme="light"] [class*="bg-[#FFF"], html[data-theme="light"] [class*="bg-[#DCFCE7"], html[data-theme="light"] [class*="bg-[#E0F2FE"], html[data-theme="light"] [class*="bg-[#F0F9FF"] { background-color: rgba(163,230,53,.2) !important; }
+
+html[data-theme="dark"] [class*="bg-[#"] { background-color: #25231F !important; }
+html[data-theme="dark"] [class*="text-[#0F172A"], html[data-theme="dark"] [class*="text-[#0284C7"], html[data-theme="dark"] [class*="text-[#0369A1"], html[data-theme="dark"] [class*="text-[#16A34A"], html[data-theme="dark"] [class*="text-[#15803D"], html[data-theme="dark"] [class*="text-[#D97706"], html[data-theme="dark"] [class*="text-[#DC2626"], html[data-theme="dark"] [class*="text-[#E11D48"] { color: #F4F1EA !important; }
+html[data-theme="dark"] [class*="text-[#64748B"], html[data-theme="dark"] [class*="text-[#475569"], html[data-theme="dark"] [class*="text-[#94A3B8"], html[data-theme="dark"] [class*="text-[#334155"] { color: rgba(244,241,234,.68) !important; }
+html[data-theme="dark"] [class*="border-[#"] { border-color: rgba(244,241,234,.25) !important; }
+html[data-theme="dark"] [class*="bg-[#0284C7"], html[data-theme="dark"] [class*="bg-[#0369A1"], html[data-theme="dark"] [class*="bg-[#16A34A"], html[data-theme="dark"] [class*="bg-[#15803D"], html[data-theme="dark"] [class*="bg-[#32D74B"], html[data-theme="dark"] [class*="bg-[#00E5FF"] { background-color: #A3E635 !important; color: #1C1917 !important; }
+html[data-theme="dark"] [class*="bg-[#FEF"], html[data-theme="dark"] [class*="bg-[#FFF"], html[data-theme="dark"] [class*="bg-[#DCFCE7"], html[data-theme="dark"] [class*="bg-[#E0F2FE"], html[data-theme="dark"] [class*="bg-[#F0F9FF"] { background-color: rgba(163,230,53,.16) !important; }
+
+html[data-theme="light"] .leaflet-container { background: #F4F1EA !important; }
+html[data-theme="dark"] .leaflet-container { background: #1C1917 !important; }
+
 @layer base {
   body {
     background-color: #F8FAFC;
