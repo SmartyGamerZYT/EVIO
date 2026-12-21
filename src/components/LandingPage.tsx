@@ -42,7 +42,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSignIn, onCreateAcco
 
         <div className="relative mx-auto flex min-h-[440px] w-full max-w-xl items-center justify-center sm:min-h-[520px]">
           <div className="absolute h-[390px] w-[390px] rounded-full border border-[#D9E6DE] sm:h-[490px] sm:w-[490px]" />
-          <div className="absolute h-[320px] w-[320px] rounded-full border border-[#D9E6DE] bg-[#E9F0E8] sm:h-[410px] sm:w-[410px]" />
+          <div className="hero-lime-orbit absolute h-[320px] w-[320px] rounded-full border border-[#D9E6DE] bg-[#E9F0E8] sm:h-[410px] sm:w-[410px]" />
           <div className="relative w-[min(82%,430px)] rotate-[-2deg] rounded-[30px] border border-[#E7ECE7] bg-white p-7 shadow-[0_28px_80px_rgba(47,83,66,0.14)] sm:p-10">
             <div className="flex items-center justify-between"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E9F2EB] text-[#4B896A]"><BatteryCharging className="h-6 w-6" /></span><span className="rounded-full bg-[#EEF5EF] px-3 py-1.5 text-[10px] font-bold tracking-[0.14em] text-[#5B886D]">EVIO NETWORK</span></div>
             <h2 className="mt-10 font-serif text-3xl font-semibold leading-tight text-[#304D40] sm:text-4xl">A better stop<br />for the road ahead.</h2>

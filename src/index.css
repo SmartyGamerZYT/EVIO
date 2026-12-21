@@ -77,6 +77,27 @@ html[data-theme="dark"] [class*="bg-[#FEF"], html[data-theme="dark"] [class*="bg
 html[data-theme="light"] .leaflet-container { background: #F4F1EA !important; }
 html[data-theme="dark"] .leaflet-container { background: #1C1917 !important; }
 
+/* Match the editorial reference page precisely. */
+.landing-page { background-color: #F4F1EA !important; color: #1C1917 !important; }
+.landing-page header { background-color: rgba(244,241,234,.96) !important; border-color: rgba(28,25,23,.16) !important; }
+.landing-page h1, .landing-page h2, .landing-page h3, .landing-page nav a, .landing-page footer { color: #1C1917 !important; }
+.landing-page .hero-lime-orbit { background-color: rgba(163,230,53,.30) !important; border-color: rgba(28,25,23,.12) !important; }
+.landing-page article, .landing-page .relative.w-\[min\(82\%\,430px\)\] { background-color: #F4F1EA !important; border-color: rgba(28,25,23,.35) !important; box-shadow: none !important; }
+.landing-page button { transition: background-color .2s ease, color .2s ease, transform .2s ease, box-shadow .2s ease; }
+.landing-page button:hover { transform: translateY(-2px); }
+html[data-theme="dark"] .landing-page { background-color: #1C1917 !important; color: #F4F1EA !important; }
+html[data-theme="dark"] .landing-page header { background-color: rgba(28,25,23,.96) !important; border-color: rgba(244,241,234,.16) !important; }
+html[data-theme="dark"] .landing-page h1, html[data-theme="dark"] .landing-page h2, html[data-theme="dark"] .landing-page h3, html[data-theme="dark"] .landing-page nav a, html[data-theme="dark"] .landing-page footer { color: #F4F1EA !important; }
+html[data-theme="dark"] .landing-page .hero-lime-orbit { background-color: rgba(163,230,53,.20) !important; }
+html[data-theme="dark"] .landing-page article, html[data-theme="dark"] .landing-page .relative.w-\[min\(82\%\,430px\)\] { background-color: #25231F !important; color: #F4F1EA !important; border-color: rgba(244,241,234,.28) !important; }
+
+/* Consistent, restrained motion for controls and feature cards across the app. */
+button, a, [role="button"] { transition: color .18s ease, background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+article:hover, .rounded-card:hover { border-color: rgba(28,25,23,.42); }
+article svg, .rounded-card svg { transition: transform .2s ease, color .2s ease; }
+article:hover > span svg, .rounded-card:hover > span svg { transform: translateY(-2px) scale(1.06); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
 @layer base {
   body {
     background-color: #F8FAFC;
