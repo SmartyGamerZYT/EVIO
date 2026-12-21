@@ -171,8 +171,22 @@ const VEHICLE_PROFILES: EVVehicleProfile[] = [
 export const JourneyPredictionView: React.FC = () => {
   const { chargers, formatCurrency, userCoords } = useApp();
 
-  const [originInput, setOriginInput] = useState<string>('Pune');
-  const [destInput, setDestInput] = useState<string>('Mumbai');
+  const [originInput, setOriginInput] = useState<string>(() => new URLSearchParams(window.location.search).get('origin') || '');
+  const [destInput, setDestInput] = useState<string>(() => new URLSearchParams(window.location.search).get('destination') || '');
+  const [stops, setStops] = useState<string[]>(() => new URLSearchParams(window.location.search).getAll('stop'));
+  const [plannedStops, setPlannedStops] = useState<Array<[number, number]>>([]);
+  const [shareMessage, setShareMessage] = useState('');
+  const shareTrip = async () => {
+    if (!originInput.trim() || !destInput.trim()) { setShareMessage('Enter both endpoints first.'); return; }
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('origin', originInput);
+    url.searchParams.set('destination', destInput);
+    stops.filter(stop => stop.trim()).forEach(stop => url.searchParams.append('stop', stop));
+    try { await navigator.clipboard.writeText(url.toString()); setShareMessage('Trip link copied. Open Journey Prediction to load the stops.'); }
+    catch { setShareMessage(url.toString()); }
+  };
+  const [routeError, setRouteError] = useState('');
   const [originCoords, setOriginCoords] = useState<[number, number]>([18.5204, 73.8567]);
   const [destCoords, setDestCoords] = useState<[number, number]>([19.0760, 72.8777]);
   const [tripDistanceKm, setTripDistanceKm] = useState<number>(148);
@@ -197,19 +211,32 @@ export const JourneyPredictionView: React.FC = () => {
     const oQuery = customOrigin !== undefined ? customOrigin : originInput;
     const dQuery = customDest !== undefined ? customDest : destInput;
 
+    if (!oQuery.trim() || !dQuery.trim()) { setRouteError('Enter an origin and destination to plan your trip.'); return; }
+    setRouteError('');
     setIsGeocoding(true);
     try {
       const oCoords = await geocodeLocation(oQuery, originCoords);
       const dCoords = await geocodeLocation(dQuery, destCoords);
-      const dist = calculateRoadDistanceKm(oCoords, dCoords);
+      const stopCoords = await Promise.all(stops.filter(s => s.trim()).map(s => geocodeLocation(s, oCoords)));
+      const points = [oCoords, ...stopCoords, dCoords];
+      const dist = points.slice(1).reduce((sum, point, i) => sum + calculateRoadDistanceKm(points[i], point), 0);
 
       setOriginCoords(oCoords);
       setDestCoords(dCoords);
       setTripDistanceKm(dist);
+      setPlannedStops(stopCoords);
+      if (stopCoords.length) setDestCoords(dCoords);
     } finally {
       setIsGeocoding(false);
     }
   };
+
+  const moveStop = (index: number, direction: -1 | 1) => setStops(previous => {
+    const next = [...previous], target = index + direction;
+    if (target < 0 || target >= next.length) return previous;
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
+  });
 
   const prediction = useMemo(() => {
     const modeMultiplier = drivingMode === 'eco' ? 0.88 : drivingMode === 'sport' ? 1.22 : 1.0;
@@ -415,19 +442,19 @@ export const JourneyPredictionView: React.FC = () => {
         .bindPopup(`<strong>Discharge Point: Km ${prediction.dischargeDistanceKm}</strong>`)
         .addTo(layerGroup);
 
-      L.polyline([startPoint, stopPoint], {
+      L.polyline(plannedStops.length ? [startPoint, ...plannedStops, endPoint] : [startPoint, stopPoint], {
         color: '#0284C7',
         weight: 5,
         opacity: 0.9,
       }).addTo(layerGroup);
 
-      L.polyline([stopPoint, endPoint], {
+      if (!plannedStops.length) L.polyline([stopPoint, endPoint], {
         color: '#16A34A',
         weight: 5,
         opacity: 0.9,
       }).addTo(layerGroup);
     } else {
-      L.polyline([startPoint, endPoint], {
+      L.polyline([startPoint, ...plannedStops, endPoint], {
         color: '#16A34A',
         weight: 5,
         opacity: 0.9,
@@ -435,13 +462,14 @@ export const JourneyPredictionView: React.FC = () => {
     }
 
     const bounds = L.latLngBounds([startPoint, endPoint]);
+    plannedStops.forEach((point, index) => { bounds.extend(point); L.marker(point).bindTooltip(`Stop ${index + 1}`).addTo(layerGroup); });
     if (prediction.willDischarge) {
       bounds.extend(stopPoint);
       bounds.extend(dischargePoint);
     }
     map.fitBounds(bounds, { padding: [50, 50] });
 
-  }, [originCoords, destCoords, prediction, originInput, destInput, startSocPercentage, tripDistanceKm, formatCurrency]);
+  }, [originCoords, destCoords, plannedStops, prediction, originInput, destInput, startSocPercentage, tripDistanceKm, formatCurrency]);
 
   return (
     <div className="space-y-5 font-sans">
@@ -525,7 +553,16 @@ export const JourneyPredictionView: React.FC = () => {
               </div>
             </div>
 
+            {stops.map((stop, index) => <div key={`stop-${index}`} className="flex items-center gap-2">
+              <label className="min-w-0 flex-1 text-xs font-mono font-bold text-[#475569]">STOP {index + 1}<input value={stop} onChange={event => setStops(items => items.map((item, i) => i === index ? event.target.value : item))} placeholder="Add a town or place" className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 font-normal text-[#0F172A]" /></label>
+              <div className="flex gap-1 pt-4"><button type="button" aria-label="Move stop up" onClick={() => moveStop(index,-1)} className="rounded border px-2 py-1">↑</button><button type="button" aria-label="Move stop down" onClick={() => moveStop(index,1)} className="rounded border px-2 py-1">↓</button><button type="button" aria-label="Remove stop" onClick={() => setStops(items => items.filter((_,i) => i !== index))} className="rounded border px-2 py-1">×</button></div>
+            </div>)}
+            <button type="button" onClick={() => setStops(items => [...items, ''])} className="w-full rounded-xl border border-dashed border-[#8C8A80] py-2 text-xs font-semibold">+ Add stop</button>
+            {routeError && <p role="alert" className="text-xs text-red-700">{routeError}</p>}
+
             {/* Plan Route Button */}
+            <button type="button" onClick={shareTrip} className="w-full rounded-xl border px-3 py-2 text-xs font-semibold">Share trip</button>
+            {shareMessage && <p className="break-all text-xs" role="status">{shareMessage}</p>}
             <button
               type="button"
               disabled={isGeocoding}

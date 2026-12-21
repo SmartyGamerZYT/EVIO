@@ -20,7 +20,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   onOpenReceipt,
   onOpenChat,
 }) => {
-  const { bookings, formatCurrency, activeBooking, startChargingSession } = useApp();
+  const { bookings, formatCurrency, activeBooking, startChargingSession, rateBooking, sharedQueue } = useApp();
 
   return (
     <div className="space-y-6 font-sans">
@@ -85,6 +85,14 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
           </div>
         </div>
       ))}
+
+      {bookings.filter(b => b.status === 'requested').map(request => {
+        const ahead = bookings.filter(other => other.chargerId === request.chargerId && other.status === 'requested' && (Number(Boolean(other.priorityMember)) > Number(Boolean(request.priorityMember)) || (other.priorityMember === request.priorityMember && (other.queueCreatedAt || '').localeCompare(request.queueCreatedAt || '') < 0))).length;
+        const shared = sharedQueue.filter(row => row.charger_id === request.chargerId && row.status === 'requested').sort((a,b) => Number(b.priority)-Number(a.priority) || a.created_at.localeCompare(b.created_at));
+        const position = shared.findIndex(row => row.booking_id === request.id);
+        const rank = position >= 0 ? position + 1 : ahead + 1;
+        return <div key={`queue-${request.id}`} className="rounded-card border border-[#D7D1C5] bg-[#F8F6F0] p-4 text-sm"><strong>Queue position: {rank}</strong><span className="ml-2 text-[#625F56]">Estimated host response: about {rank * 15} min</span><p className="mt-1 text-xs text-[#716E65]">{position >= 0 ? 'Shared queue updates every 10 seconds.' : 'Local estimate until shared queue is available.'} Response time can vary.</p></div>;
+      })}
 
       {/* Active Session Highlight Banner */}
       {activeBooking && activeBooking.activeSession && (
@@ -185,6 +193,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                     </td>
                     <td className="py-3.5 font-mono font-bold text-[#0F172A]">
                       {formatCurrency(b.totalAmount)}
+                      {b.status === 'completed' && (b.rating ? <span className="ml-2 text-xs text-[#687A32]">Rated {b.rating}/5</span> : <div className="mt-1 flex gap-1" aria-label="Rate charger">{[1,2,3,4,5].map(star => <button key={star} onClick={() => rateBooking(b.id,star)} className="text-lg text-[#687A32]" aria-label={`Rate ${star} stars`}>☆</button>)}</div>)}
                     </td>
                     <td className="py-3.5 text-right space-x-2 font-mono">
                       {b.status === 'confirmed' && (

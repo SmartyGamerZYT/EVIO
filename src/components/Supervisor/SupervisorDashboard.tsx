@@ -41,10 +41,11 @@ export const SupervisorDashboard: React.FC = () => {
     bookings,
     franchiseApplications,
     updateFranchiseStatus,
-    quoteFranchiseApplication
+    quoteFranchiseApplication,
+    paymentRequests, reviewManualPayment
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'hubs' | 'franchise' | 'grid' | 'disputes' | 'audit'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'hubs' | 'franchise' | 'grid' | 'disputes' | 'audit' | 'payments'>('all');
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [selectedChargerForInspect, setSelectedChargerForInspect] = useState<ChargerListing | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -217,6 +218,9 @@ export const SupervisorDashboard: React.FC = () => {
           >
             <Clock className="w-3.5 h-3.5" />
             <span>Audit Log</span>
+          </button>
+          <button onClick={() => setActiveTab('payments')} className={`px-3.5 py-1.5 rounded-lg font-bold transition-all ${activeTab === 'payments' ? 'bg-[#0284C7] text-white shadow-xs' : 'text-[#64748B] hover:text-[#0F172A]'}`}>
+            <span>Payments for review</span><span className="ml-2 rounded-full bg-white/20 px-1.5 text-[10px]">{paymentRequests.filter(p => p.status === 'pending').length}</span>
           </button>
         </div>
       </div>
@@ -1120,6 +1124,11 @@ export const SupervisorDashboard: React.FC = () => {
           )}
         </div>
       )}
+
+      {activeTab === 'payments' && <section className="space-y-3 rounded-card border border-[#BAE6FD] bg-white p-5">
+        <h2 className="text-lg font-bold">Manual payment review</h2><p className="text-xs text-[#64748B]">Approve only after checking the payment outside EVIO. This does not charge a payment method.</p>
+        {paymentRequests.filter(p => p.status === 'pending').length === 0 ? <p className="rounded-xl bg-[#F8FAFC] p-8 text-center text-sm text-[#64748B]">No payments need review.</p> : paymentRequests.filter(p => p.status === 'pending').map(payment => <article key={payment.id} className="flex flex-col gap-3 rounded-xl border border-[#D7D1C5] p-4 sm:flex-row sm:items-center sm:justify-between"><div><strong>{payment.userName}</strong><div className="text-xs text-[#64748B]">{payment.userEmail} · {payment.kind.replace('_',' ')} · {new Date(payment.createdAt).toLocaleString()}</div><div className="mt-1 font-semibold">{formatCurrency(payment.amount)} <span className="text-xs font-normal text-[#64748B]">{payment.plan ? `· ${payment.plan}` : ''}</span></div></div><div className="flex gap-2"><button onClick={() => reviewManualPayment(payment.id, false)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Reject</button><button onClick={() => reviewManualPayment(payment.id, true)} className="rounded-lg bg-[#1C1917] px-3 py-2 text-xs font-semibold text-[#F4F1EA]">Verify payment</button></div></article>)}
+      </section>}
 
       {/* TAB 4: AUDIT LOG */}
       {activeTab === 'audit' && (

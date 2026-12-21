@@ -23,7 +23,9 @@ export const DriverView: React.FC<DriverViewProps> = ({
   onOpenV2V,
   onOpenFranchise,
 }) => {
-  const { chargers, loadSeedChargers, userCoords, setUserCoords } = useApp();
+  const { chargers, loadSeedChargers, userCoords, setUserCoords, currentUser } = useApp();
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('evio_recent_searches') || '[]'); } catch { return []; } });
 
   const [selectedCharger, setSelectedCharger] = useState<ChargerListing | null>(null);
   const [bookingModalCharger, setBookingModalCharger] = useState<ChargerListing | null>(null);
@@ -58,6 +60,16 @@ export const DriverView: React.FC<DriverViewProps> = ({
     viewMode: 'map',
     radiusKm: 25,
   });
+  React.useEffect(() => {
+    const query = filters.searchQuery.trim();
+    if (!query) return;
+    const timer = window.setTimeout(() => setRecentSearches(previous => {
+      const next = [query, ...previous.filter(item => item.toLowerCase() !== query.toLowerCase())].slice(0, 5);
+      localStorage.setItem('evio_recent_searches', JSON.stringify(next));
+      return next;
+    }), 900);
+    return () => window.clearTimeout(timer);
+  }, [filters.searchQuery]);
 
   const handleLocateMe = () => {
     if ('geolocation' in navigator) {
@@ -87,6 +99,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
     };
     return chargers
       .filter(c => {
+        if (savedOnly && !currentUser?.savedChargerIds?.includes(c.id)) return false;
         if (c.listingStatus !== 'live') return false;
         if (distanceBetween(userCoords[0], userCoords[1], c.lat, c.lng) > filters.radiusKm) return false;
 
@@ -127,7 +140,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
         }
         return 0;
       });
-  }, [chargers, filters, userCoords]);
+  }, [chargers, filters, userCoords, savedOnly, currentUser?.savedChargerIds]);
 
   return (
     <div className="space-y-5">
@@ -174,6 +187,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
       </div>
 
       {/* Discovery Filters Bar */}
+      <button type="button" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)} className="rounded-xl border border-[#D7D1C5] bg-white px-4 py-2 text-sm font-semibold">{savedOnly ? 'Show all chargers' : `Saved chargers (${currentUser?.savedChargerIds?.length || 0})`}</button>
       <DiscoveryFilters
         filters={filters}
         setFilters={setFilters}
@@ -181,6 +195,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
         isLocating={isLocating}
         totalResults={filteredChargers.length}
       />
+      {recentSearches.length > 0 && <div className="flex flex-wrap items-center gap-2 text-xs"><span>Recent searches</span>{recentSearches.map(query => <button key={query} onClick={() => setFilters(previous => ({ ...previous, searchQuery: query }))} className="rounded-full border px-3 py-1.5">{query}</button>)}<button onClick={() => { setRecentSearches([]); localStorage.removeItem('evio_recent_searches'); }} className="underline">Clear</button></div>}
 
       {/* Main Content: Heatmap, Map or List */}
       {filters.viewMode === 'heatmap' ? (

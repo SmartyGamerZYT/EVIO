@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Zap } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { neonAuthClient } from '../../services/neonAuth';
 import { UserProfile } from '../../types';
@@ -76,7 +76,7 @@ export const AuthScreen: React.FC<{ initialMode?: 'signin' | 'signup'; onBack?: 
       <section className="auth-card w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 sm:p-9">
         <div className="mb-4 flex justify-end"><ThemeToggle /></div>
         {onBack && <button type="button" onClick={onBack} className="mb-5 text-sm font-medium text-sky-700 hover:underline">← Back to EVIO</button>}
-        <div className="mb-7 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white"><Zap className="h-6 w-6 fill-current" /></div>
+        <img src="/icons/evio.svg" alt="EVIO" className="mb-7 h-12 w-12 rounded-2xl" />
         <h1 className="text-3xl font-bold tracking-tight text-slate-950">{mode === 'signin' ? 'Welcome to EVIO' : 'Create your account'}</h1>
         <p className="mt-2 text-sm text-slate-600">{mode === 'signin' ? 'Sign in to discover EV charging near you.' : 'Join EVIO to find and manage charging.'}</p>
 

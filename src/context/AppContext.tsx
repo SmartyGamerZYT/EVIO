@@ -12,7 +12,8 @@ import {
   V2VReverseChargeRequest,
   ActiveOnlineDriver,
   HeatmapZone,
-  LocationPremiseType 
+  LocationPremiseType,
+  ManualPaymentRequest
 } from '../types';
 import { 
   INITIAL_USERS, 
@@ -85,6 +86,12 @@ interface AppContextType {
   heatmapZones: HeatmapZone[];
   notifications: Array<{ id: string; title: string; desc: string; time: string; read: boolean }>;
   markNotificationsAsRead: () => void;
+  paymentRequests: ManualPaymentRequest[];
+  submitManualPayment: (kind: ManualPaymentRequest['kind'], amount: number, targetId?: string, plan?: ManualPaymentRequest['plan']) => void;
+  reviewManualPayment: (id: string, approved: boolean) => void;
+  toggleSavedCharger: (chargerId: string) => void;
+  rateBooking: (bookingId: string, rating: number, review?: string) => void;
+  sharedQueue: Array<{ booking_id: string; charger_id: string; driver_id: string; host_id: string; priority: boolean; status: string; created_at: string; details: Booking }>;
 }
 
 const DEFAULT_ACCOUNTS: UserProfile[] = [];
@@ -110,13 +117,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const authUser = data.user;
       const pendingRole = localStorage.getItem('evio_pending_role');
       localStorage.removeItem('evio_pending_role');
+      let savedProfile: UserProfile | null = null;
+      try { savedProfile = JSON.parse(localStorage.getItem('evio_current_user') || 'null'); } catch {}
       const profile: UserProfile = {
         id: authUser.id,
         name: authUser.name || authUser.email || 'EVIO Driver',
         email: authUser.email || '',
-        phone: '', role: pendingRole === 'hub' ? 'hub' : 'driver',
-        avatar: authUser.image || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-        isVerified: Boolean(authUser.emailVerified), walletBalance: 100
+        phone: savedProfile?.id === authUser.id ? savedProfile.phone : '', role: pendingRole === 'hub' ? 'hub' : savedProfile?.id === authUser.id ? savedProfile.role : 'driver',
+        avatar: authUser.image || (savedProfile?.id === authUser.id ? savedProfile.avatar : ''),
+        isVerified: Boolean(authUser.emailVerified), walletBalance: savedProfile?.id === authUser.id ? savedProfile.walletBalance : 0,
+        ...(savedProfile?.id === authUser.id ? { subscriptionTier: savedProfile.subscriptionTier, subscriptionExpiresAt: savedProfile.subscriptionExpiresAt, savedChargerIds: savedProfile.savedChargerIds } : {})
       };
       setCurrentUser(profile);
     }).catch(error => console.warn('Neon Auth session restore failed:', error));
@@ -165,9 +175,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; desc: string; time: string; read: boolean }>>([]);
+  const [paymentRequests, setPaymentRequests] = useState<ManualPaymentRequest[]>(() => JSON.parse(localStorage.getItem('evio_manual_payments') || '[]'));
+  const [sharedQueue, setSharedQueue] = useState<AppContextType['sharedQueue']>([]);
+  React.useEffect(() => {
+    if (!currentUser || !neonAuthClient) return;
+    let active = true;
+    const previousStatuses = new Map<string, string>();
+    const refresh = async () => {
+      const token = await getCloudToken();
+      if (!token) return;
+      const response = await fetch('/api/queue', { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) return;
+      const { rows } = await response.json();
+      if (!active || !Array.isArray(rows)) return;
+      for (const row of rows) {
+        const previous = previousStatuses.get(row.booking_id);
+        if (row.driver_id === currentUser.id && previous && previous !== row.status) {
+          setNotifications(items => [{ id: `queue-${row.booking_id}-${row.status}`, title: 'Booking updated', desc: `Your booking is now ${row.status}.`, time: 'Just now', read: false }, ...items]);
+        }
+        previousStatuses.set(row.booking_id, row.status);
+      }
+      setSharedQueue(rows);
+      setBookings(previous => {
+        const next = [...previous];
+        for (const row of rows) {
+          if (row.driver_id !== currentUser.id && row.host_id !== currentUser.id) continue;
+          const index = next.findIndex(b => b.id === row.booking_id);
+          if (index >= 0) next[index] = { ...next[index], status: row.status };
+          else if (row.details?.id) next.push({ ...row.details, status: row.status });
+        }
+        return next;
+      });
+    };
+    refresh().catch(() => undefined);
+    const timer = window.setInterval(() => refresh().catch(() => undefined), 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [currentUser?.id]);
+
+  const updateSharedQueue = async (method: 'POST' | 'PATCH', body: object) => {
+    const token = await getCloudToken();
+    if (!token) return;
+    const response = await fetch('/api/queue', { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    if (!response.ok) throw new Error('Shared queue update failed');
+    const { rows } = await response.json();
+    if (Array.isArray(rows)) setSharedQueue(rows);
+  };
   const [cloudOwnerId, setCloudOwnerId] = useState<string | null>(null);
 
-  const stateCollections = { chargers, bookings, disputes, batteryDeliveries, franchiseApplications, v2vRequests, chatMessages, onlineDrivers };
+  const stateCollections = { chargers, bookings, disputes, batteryDeliveries, franchiseApplications, v2vRequests, chatMessages, onlineDrivers, paymentRequests };
 
   const getCloudToken = async () => {
     if (!neonAuthClient) return null;
@@ -196,6 +251,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (Array.isArray(state.v2vRequests)) setV2vRequests(state.v2vRequests);
           if (Array.isArray(state.chatMessages)) setChatMessages(state.chatMessages);
           if (Array.isArray(state.onlineDrivers)) setOnlineDrivers(state.onlineDrivers);
+          if (Array.isArray(state.paymentRequests)) setPaymentRequests(state.paymentRequests);
         }
         setCloudOwnerId(currentUser.id);
       } catch (error) { console.warn('Neon account data unavailable; using local cached data.', error); }
@@ -220,6 +276,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('evio_battery_deliveries', JSON.stringify(batteryDeliveries));
   }, [batteryDeliveries]);
+  useEffect(() => { localStorage.setItem('evio_manual_payments', JSON.stringify(paymentRequests)); }, [paymentRequests]);
 
   useEffect(() => {
     localStorage.setItem('evio_franchise_apps', JSON.stringify(franchiseApplications));
@@ -356,6 +413,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       ...prev
     ]);
+  };
+
+  const toggleSavedCharger = (chargerId: string) => {
+    if (!currentUser) return;
+    const current = currentUser.savedChargerIds || [];
+    loginUser({ ...currentUser, savedChargerIds: current.includes(chargerId) ? current.filter(id => id !== chargerId) : [...current, chargerId] });
+  };
+  const rateBooking = (bookingId: string, rating: number, review?: string) => {
+    if (!currentUser) return;
+    setBookings(prev => prev.map(b => b.id === bookingId && b.driverId === currentUser.id && b.status === 'completed' ? { ...b, rating: Math.max(1, Math.min(5, rating)), review: review?.trim().slice(0, 1000) } : b));
   };
 
   // Password-based dashboard routing: ID can be the same, but password created during registration decides the dashboard
@@ -605,10 +672,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, error: `Insufficient wallet balance. Required: ${formatCurrency(totalAmount)}. Current balance: ${formatCurrency(currentUser.walletBalance)}.` };
     }
 
-    if (paymentMethod === 'wallet') {
-      const updatedUser = { ...currentUser, walletBalance: currentUser.walletBalance - totalAmount };
-      setCurrentUser(updatedUser);
-    }
 
     // Check if the hub host has auto-accept enabled
     const hostUser = registeredAccounts.find(
@@ -618,7 +681,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const initialStatus: BookingStatus = isHostAutoAccept ? 'confirmed' : 'requested';
 
     const newBooking: Booking = {
-      id: `BKG-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: `BKG-${crypto.randomUUID()}`,
       chargerId: charger.id,
       chargerTitle: charger.title,
       hostId: charger.hostId,
@@ -635,11 +698,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       platformFee,
       status: initialStatus,
       paymentMethod,
-      paymentStatus: 'paid',
+      paymentStatus: 'pending',
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      queueCreatedAt: new Date().toISOString(),
+      priorityMember: Boolean(currentUser.subscriptionTier && currentUser.subscriptionExpiresAt && new Date(currentUser.subscriptionExpiresAt).getTime() > Date.now()),
     };
 
     setBookings(prev => [newBooking, ...prev]);
+    void (async () => {
+      await updateSharedQueue('POST', { bookingId: newBooking.id, chargerId: charger.id, hostId: charger.hostId, priority: newBooking.priorityMember, details: newBooking });
+      if (initialStatus === 'confirmed') await updateSharedQueue('PATCH', { bookingId: newBooking.id, status: 'confirmed' });
+    })().catch(() => undefined);
+    submitManualPayment('booking', totalAmount, newBooking.id);
 
     setNotifications(prev => [
       {
@@ -658,6 +728,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const acceptBookingRequest = (bookingId: string) => {
+    void updateSharedQueue('PATCH', { bookingId, status: 'confirmed' }).catch(() => undefined);
     const target = bookings.find(b => b.id === bookingId);
     if (!target) return;
 
@@ -682,6 +753,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const startChargingSession = (bookingId: string) => {
+    void updateSharedQueue('PATCH', { bookingId, status: 'active' }).catch(() => undefined);
     const target = bookings.find(b => b.id === bookingId);
     if (!target) return;
 
@@ -719,6 +791,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const declineBookingRequest = (bookingId: string) => {
+    void updateSharedQueue('PATCH', { bookingId, status: 'rejected' }).catch(() => undefined);
     const target = bookings.find(b => b.id === bookingId);
     if (!target) return;
 
@@ -743,6 +816,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const stopActiveSession = () => {
     if (!activeBooking) return;
+    void updateSharedQueue('PATCH', { bookingId: activeBooking.id, status: 'completed' }).catch(() => undefined);
     setBookings(prev => prev.map(b => {
       if (b.id !== activeBooking.id) return b;
       return {
@@ -765,22 +839,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
   };
 
-  const topUpWallet = (amount: number) => {
-    if (!currentUser) return;
-    const updated = { ...currentUser, walletBalance: currentUser.walletBalance + amount };
-    setCurrentUser(updated);
-
+  const submitManualPayment = (kind: ManualPaymentRequest['kind'], amount: number, targetId?: string, plan?: ManualPaymentRequest['plan']) => {
+    if (!currentUser || amount <= 0) return;
+    const request: ManualPaymentRequest = { id: `PAY-${Date.now()}`, userId: currentUser.id, userName: currentUser.name, userEmail: currentUser.email, kind, amount, targetId, plan, status: 'pending', createdAt: new Date().toISOString() };
+    setPaymentRequests(prev => [request, ...prev]);
     setNotifications(prev => [
       {
         id: `notif-${Date.now()}`,
-        title: 'Balance Credited',
-        desc: `Added ${formatCurrency(amount)} to wallet balance.`,
+        title: 'Payment sent for admin review',
+        desc: `${formatCurrency(amount)} is pending manual verification. No gateway payment was taken.`,
         time: 'Just now',
         read: false
       },
       ...prev
     ]);
   };
+
+  const reviewManualPayment = (id: string, approved: boolean) => {
+    const request = paymentRequests.find(item => item.id === id && item.status === 'pending');
+    if (!request || currentUser?.role !== 'supervisor') return;
+    setPaymentRequests(prev => prev.map(item => item.id === id ? { ...item, status: approved ? 'verified' : 'rejected' } : item));
+    if (approved && currentUser.id === request.userId) {
+      if (request.kind === 'wallet_topup') setCurrentUser(prev => prev ? { ...prev, walletBalance: prev.walletBalance + request.amount } : prev);
+      if (request.kind === 'subscription' && request.plan) {
+        const expires = new Date();
+        if (request.plan === 'monthly') expires.setMonth(expires.getMonth() + 1);
+        if (request.plan === 'quarterly') expires.setMonth(expires.getMonth() + 3);
+        if (request.plan === 'annual') expires.setFullYear(expires.getFullYear() + 1);
+        setCurrentUser(prev => prev ? { ...prev, subscriptionTier: request.plan, subscriptionExpiresAt: expires.toISOString() } : prev);
+      }
+    }
+    if (request.kind === 'booking' && request.targetId) setBookings(prev => prev.map(b => b.id === request.targetId ? { ...b, paymentStatus: approved ? 'paid' : 'refunded' } : b));
+    if (request.kind === 'battery_delivery' && request.targetId) {
+      if (approved) setBatteryDeliveries(prev => prev.map(d => d.id === request.targetId ? { ...d, status: 'pending' } : d));
+      else setBatteryDeliveries(prev => prev.filter(d => d.id !== request.targetId));
+    }
+    setNotifications(prev => [{ id: `notif-${Date.now()}`, title: approved ? 'Manual payment verified' : 'Manual payment declined', desc: `${request.id}: ${formatCurrency(request.amount)} ${approved ? 'approved by admin' : 'rejected by admin'}.`, time: 'Just now', read: false }, ...prev]);
+  };
+
+  const topUpWallet = (amount: number) => submitManualPayment('wallet_topup', amount);
 
   const sendChatMessage = (bookingId: string, text: string) => {
     if (!currentUser) return;
@@ -810,11 +907,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: 'Just now',
     };
 
-    if (currentUser && currentUser.walletBalance >= data.totalCost) {
-      setCurrentUser({ ...currentUser, walletBalance: currentUser.walletBalance - data.totalCost });
-    }
-
     setBatteryDeliveries(prev => [newReq, ...prev]);
+    submitManualPayment('battery_delivery', data.totalCost, newReq.id);
 
     setNotifications(prev => [
       {
@@ -1095,6 +1189,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sendDirectV2VRequest,
         heatmapZones,
         notifications,
+        paymentRequests,
+        submitManualPayment,
+        reviewManualPayment,
+        toggleSavedCharger,
+        rateBooking,
+        sharedQueue,
         markNotificationsAsRead,
       }}
     >

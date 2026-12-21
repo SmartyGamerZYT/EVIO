@@ -58,6 +58,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     activeBooking,
     notifications,
     markNotificationsAsRead
+    ,submitManualPayment
   } = useApp();
 
   const [showNotifications, setShowNotifications] = useState(false);
@@ -67,6 +68,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileAvatar, setProfileAvatar] = useState('');
+  const [profileSubscriptionTier, setProfileSubscriptionTier] = useState<'none' | 'monthly' | 'quarterly' | 'annual'>('none');
 
   const unreadNotifications = notifications.filter(n => !n.read).length;
 
@@ -80,9 +82,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => setCurrentTab('driver')}
             className="flex items-center gap-2.5 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl bg-[#E0F2FE] border border-[#BAE6FD] flex items-center justify-center text-[#0284C7] group-hover:border-[#0284C7] group-hover:bg-[#0284C7] group-hover:text-white transition-all shadow-xs">
-              <Zap className="w-5 h-5 fill-current" />
-            </div>
+            <img src="/icons/evio.svg" alt="" className="w-10 h-10 rounded-xl transition-transform group-hover:scale-105" />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-xl font-bold tracking-tight text-[#0F172A] font-mono">EVIO</span>
@@ -338,7 +338,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   </div>
 
-                  <button onClick={() => { setProfileName(currentUser.name); setProfilePhone(currentUser.phone); setProfileAvatar(currentUser.avatar); setShowProfileEditor(true); setShowUserMenu(false); }} className="w-full mt-2 px-2.5 py-2 rounded-lg text-xs text-left font-semibold text-[#0284C7] hover:bg-[#F0F9FF]">Edit profile and photo</button>
+                  <button onClick={() => { setProfileName(currentUser.name); setProfilePhone(currentUser.phone); setProfileAvatar(currentUser.avatar); setProfileSubscriptionTier(currentUser.subscriptionExpiresAt && new Date(currentUser.subscriptionExpiresAt).getTime() > Date.now() ? currentUser.subscriptionTier || 'none' : 'none'); setShowProfileEditor(true); setShowUserMenu(false); }} className="w-full mt-2 px-2.5 py-2 rounded-lg text-xs text-left font-semibold text-[#0284C7] hover:bg-[#F0F9FF]">Edit profile, photo & subscription</button>
 
                   <div className="pt-2 mt-2 border-t border-[#E2E8F0]">
                     <button
@@ -363,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {showProfileEditor && currentUser && (
         <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Edit profile">
-          <form className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl space-y-4" onSubmit={e => { e.preventDefault(); loginUser({ ...currentUser, name: profileName.trim() || currentUser.name, phone: profilePhone.trim(), avatar: profileAvatar || currentUser.avatar }); setShowProfileEditor(false); }}>
+          <form className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl space-y-4" onSubmit={e => { e.preventDefault(); loginUser({ ...currentUser, name: profileName.trim() || currentUser.name, phone: profilePhone.trim(), avatar: profileAvatar || currentUser.avatar }); if (profileSubscriptionTier !== 'none' && profileSubscriptionTier !== currentUser.subscriptionTier) submitManualPayment('subscription', profileSubscriptionTier === 'monthly' ? 299 : profileSubscriptionTier === 'quarterly' ? 799 : 3299, undefined, profileSubscriptionTier); setShowProfileEditor(false); }}>
             <h2 className="text-lg font-bold text-slate-900">Edit your profile</h2>
             <label className="block text-xs font-semibold text-slate-600">Profile photo
               <input type="file" accept="image/*" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 2 * 1024 * 1024) { alert('Choose an image smaller than 2 MB.'); return; } const reader = new FileReader(); reader.onload = () => setProfileAvatar(String(reader.result)); reader.readAsDataURL(file); }} />
@@ -371,6 +371,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {profileAvatar && <img src={profileAvatar} alt="Profile preview" className="w-20 h-20 rounded-full object-cover" />}
             <label className="block text-xs font-semibold text-slate-600">Name<input value={profileName} onChange={e => setProfileName(e.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label>
             <label className="block text-xs font-semibold text-slate-600">Phone<input value={profilePhone} onChange={e => setProfilePhone(e.target.value)} maxLength={30} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label>
+            <fieldset><legend className="mb-2 text-sm font-semibold text-slate-800">Priority membership</legend><div className="grid gap-2 sm:grid-cols-3">{([['monthly','1 month','₹299'],['quarterly','3 months','₹799'],['annual','1 year','₹3,299']] as const).map(([tier,label,price]) => <button key={tier} type="button" onClick={() => setProfileSubscriptionTier(tier)} className={`rounded-xl border p-3 text-left text-sm ${profileSubscriptionTier === tier ? 'border-[#1C1917] bg-[#E8F2D2] text-[#1C1917]' : 'border-slate-300 text-slate-700'}`}><span className="block font-semibold">{label}</span><span className="mt-1 block">{price}</span></button>)}</div><p className="mt-2 text-xs text-slate-500">Submitting a plan sends it to admin review. Priority starts after verification.</p></fieldset>
             <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowProfileEditor(false)} className="rounded-lg border px-3 py-2 text-sm">Cancel</button><button className="rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white">Save profile</button></div>
           </form>
         </div>

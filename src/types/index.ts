@@ -14,6 +14,13 @@ export type LocationPremiseType = 'home' | 'hub' | 'office' | 'commercial' | 'ho
 
 export type BookingStatus = 'requested' | 'confirmed' | 'active' | 'completed' | 'cancelled' | 'rejected';
 
+export interface ManualPaymentRequest {
+  id: string; userId: string; userName: string; userEmail: string;
+  kind: 'wallet_topup' | 'subscription' | 'booking' | 'battery_delivery';
+  amount: number; targetId?: string; plan?: 'monthly' | 'quarterly' | 'annual';
+  status: 'pending' | 'verified' | 'rejected'; createdAt: string;
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -24,6 +31,9 @@ export interface UserProfile {
   avatar: string;
   isVerified: boolean;
   walletBalance: number;
+  subscriptionTier?: 'monthly' | 'quarterly' | 'annual';
+  subscriptionExpiresAt?: string;
+  savedChargerIds?: string[];
   autoAcceptBookings?: boolean; // Hub Operator setting: Auto-approve incoming booking requests
   swappableBatteriesCount?: number;
   hasV2VCapableVehicle?: boolean; // Driver setting: Has bidirectional V2V / V2L capability
@@ -80,6 +90,9 @@ export interface ChargerListing {
   locationType?: LocationPremiseType;
   isPublicStation?: boolean; // True for pre-existing public EV stations (Tata Power, Ather Grid, Statiq, Jio-bp)
   operatorBrand?: string;    // e.g. 'Tata Power EZ Charge', 'Ather Grid', 'Jio-bp pulse'
+  dataSources?: string[];
+  dataUpdatedAt?: string;
+  sourceUrl?: string;
 }
 
 export interface Booking {
@@ -102,6 +115,10 @@ export interface Booking {
   paymentMethod: 'wallet' | 'upi' | 'card';
   paymentStatus: 'paid' | 'pending' | 'refunded';
   createdAt: string;
+  queueCreatedAt?: string;
+  priorityMember?: boolean;
+  rating?: number;
+  review?: string;
   activeSession?: {
     startedAt: string;
     currentKwh: number;

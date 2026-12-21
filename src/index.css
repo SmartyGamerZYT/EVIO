@@ -2,6 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+html, body, #root { width: 100%; max-width: 100%; overflow-x: clip; }
+img, svg { max-width: 100%; }
+@media (max-width: 767px) {
+  header.sticky > div:first-child { flex-wrap: wrap; gap: .65rem; }
+  header.sticky > div:first-child > div:first-child { width: 100%; justify-content: space-between; }
+  header.sticky > div:first-child > div:nth-child(2) { width: 100%; max-width: 100%; overflow-x: auto; }
+  header.sticky nav { flex-shrink: 0; }
+  header.sticky .md\\:hidden { max-width: 100%; }
+  main { min-width: 0; }
+}
+
+/* Keep primary controls in the requested espresso and oat palette. */
+html[data-theme="light"] button[class~="bg-[#0284C7]"], html[data-theme="light"] button[class~="bg-[#0369A1]"], html[data-theme="light"] button[class~="bg-[#16A34A]"], html[data-theme="light"] button[class~="bg-[#15803D]"], html[data-theme="light"] a[class~="bg-[#0284C7]"], html[data-theme="light"] a[class~="bg-[#16A34A"] { background-color: #1C1917 !important; color: #F4F1EA !important; }
+html[data-theme="dark"] button[class~="bg-[#0284C7]"], html[data-theme="dark"] button[class~="bg-[#0369A1]"], html[data-theme="dark"] button[class~="bg-[#16A34A]"], html[data-theme="dark"] button[class~="bg-[#15803D]"], html[data-theme="dark"] a[class~="bg-[#0284C7]"], html[data-theme="dark"] a[class~="bg-[#16A34A"] { background-color: #1C1917 !important; color: #F4F1EA !important; }
+
 :root {
   --bg-canvas: #F4F1EA;
   --ink-primary: #1C1917;
@@ -95,10 +110,31 @@ html[data-theme="dark"] .landing-page article, html[data-theme="dark"] .landing-
 
 /* Consistent, restrained motion for controls and feature cards across the app. */
 button, a, [role="button"] { transition: color .18s ease, background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
-article:hover, .rounded-card:hover { border-color: rgba(28,25,23,.42); }
+button:active, [role="button"]:active { transform: scale(.98); }
+article, .rounded-card { transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+article:hover, .rounded-card:hover { border-color: rgba(28,25,23,.42); box-shadow: 0 12px 32px rgba(28,25,23,.07); }
 article svg, .rounded-card svg { transition: transform .2s ease, color .2s ease; }
 article:hover > span svg, .rounded-card:hover > span svg { transform: translateY(-2px) scale(1.06); }
+button:hover svg:not(.no-motion), a:hover svg:not(.no-motion) { transform: translateX(2px); }
+img[src="/icons/evio.svg"] { transition: transform .25s ease; }
+button:hover img[src="/icons/evio.svg"], a:hover img[src="/icons/evio.svg"] { transform: rotate(-5deg) scale(1.04); }
+main > * { animation: evio-page-enter .38s cubic-bezier(.2,.75,.25,1) both; }
+.booking-success { animation: evio-page-enter .45s cubic-bezier(.2,.75,.25,1) both; }
+.receipt-mark { animation: evio-mark-pop .55s cubic-bezier(.16,1,.3,1) both; }
+.receipt-mark-ring { animation: evio-ring 1.1s ease-out .18s both; }
+@keyframes evio-page-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes evio-mark-pop { 0% { opacity: 0; transform: scale(.65) rotate(-12deg); } 70% { transform: scale(1.08) rotate(3deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes evio-ring { 0% { opacity: .8; transform: scale(.78); } 100% { opacity: 0; transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
+.landing-page .hero-feature-card { background: #F8F6F0 !important; box-shadow: 0 28px 80px rgba(28,25,23,.13) !important; }
+.landing-page .hero-float { animation: evio-float 5s ease-in-out infinite; }
+.landing-page .hero-float:nth-of-type(2) { animation-delay: -2.5s; }
+.landing-page .hero-lime-orbit { background: rgba(163,230,53,.32) !important; }
+.landing-page .landing-headline { text-wrap: balance; }
+@keyframes evio-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+html[data-theme="dark"] .landing-page .hero-feature-card, html[data-theme="dark"] .landing-page .hero-float { background: #25231F !important; color: #F4F1EA !important; border-color: rgba(244,241,234,.25) !important; }
+html[data-theme="dark"] .landing-page .hero-float span { color: #F4F1EA !important; }
 
 @layer base {
   body {
@@ -147,3 +183,6 @@ article:hover > span svg, .rounded-card:hover > span svg { transform: translateY
   background-color: #FFFFFF !important;
   border: 1px solid #BAE6FD !important;
 }
+@keyframes chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.chart-reveal { animation: chart-reveal .8s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .chart-reveal { animation: none; } }

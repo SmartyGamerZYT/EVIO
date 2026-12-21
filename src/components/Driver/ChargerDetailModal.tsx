@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   X, 
   Zap, 
@@ -42,6 +42,19 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'upi' | 'card'>('wallet');
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [bookingComplete, setBookingComplete] = useState(false);
+  const [bookingAutoConfirmed, setBookingAutoConfirmed] = useState(false);
+  const [nearbyPhoto, setNearbyPhoto] = useState<{ id: string; url: string; distanceMeters: number; creatorName: string } | null>(null);
+
+  useEffect(() => {
+    if (!charger.isPublicStation || charger.photos.length || !Number.isFinite(charger.lat) || !Number.isFinite(charger.lng)) return;
+    let active = true;
+    fetch(`/api/mapillary?lat=${encodeURIComponent(charger.lat)}&lng=${encodeURIComponent(charger.lng)}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (active && data?.images?.[0]) setNearbyPhoto(data.images[0]); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [charger.id, charger.isPublicStation, charger.lat, charger.lng, charger.photos.length]);
 
   const userConnector = currentUser?.vehicle?.connector || 'Type 2';
   const isCompatible = charger.connectorTypes.length > 0 && charger.connectorTypes.includes(userConnector);
@@ -82,7 +95,8 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
     setIsSubmitting(false);
 
     if (result.success) {
-      onBookingSuccess();
+      setBookingAutoConfirmed(result.booking?.status === 'confirmed');
+      setBookingComplete(true);
     } else {
       setBookingError(result.error || 'Failed to submit booking request.');
     }
@@ -128,7 +142,25 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 max-h-[80vh] overflow-y-auto">
+        {bookingComplete ? (
+          <div className="booking-success mx-auto max-w-xl px-6 py-12 text-center sm:py-16">
+            <div className="receipt-mark relative mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-[#E8F2D2]">
+              <span className="receipt-mark-ring absolute inset-0 rounded-full border-2 border-[#A3E635]" />
+              <CheckCircle2 className="h-12 w-12 text-[#1C1917]" />
+            </div>
+            <img src="/icons/evio.svg" alt="EVIO" className="mx-auto mb-4 h-10 w-10 rounded-xl" />
+            <p className="text-xs font-bold uppercase tracking-[.2em] text-[#687A32]">{bookingAutoConfirmed ? 'Slot confirmed' : 'Request submitted'}</p>
+            <h3 className="mt-2 text-3xl font-semibold tracking-tight text-[#1C1917]">{bookingAutoConfirmed ? 'You’re on the schedule.' : 'Your request is in.'}</h3>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#625F56]">{bookingAutoConfirmed ? 'The host has auto-confirmed your selected time.' : 'The hub host needs to approve the selected time. You can follow its status in My Sessions.'}</p>
+            <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-[#D7D1C5] bg-[#F8F6F0] p-4 text-left text-sm">
+              <div className="flex justify-between gap-4"><span className="text-[#716E65]">Station</span><strong className="text-right text-[#1C1917]">{charger.title}</strong></div>
+              <div className="mt-2 flex justify-between gap-4"><span className="text-[#716E65]">Time</span><strong className="text-right text-[#1C1917]">{selectedSlotTime}</strong></div>
+              <div className="mt-2 flex justify-between gap-4"><span className="text-[#716E65]">Estimate</span><strong className="text-[#1C1917]">{formatCurrency(totalAmount)}</strong></div>
+            </div>
+            <p className="mt-4 text-xs text-[#716E65]">Payment is a local demo simulation. No external payment was processed.</p>
+            <button onClick={onBookingSuccess} className="mt-7 inline-flex items-center justify-center rounded-xl bg-[#1C1917] px-6 py-3 font-semibold text-[#F4F1EA] hover:bg-[#302D28]">View my sessions</button>
+          </div>
+        ) : <div className="grid grid-cols-1 lg:grid-cols-12 max-h-[80vh] overflow-y-auto">
           
           {/* Left Column: 7 Cols Photos & Tech Details */}
           <div className="lg:col-span-7 p-5 sm:p-6 space-y-5">
@@ -137,10 +169,11 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
             <div className="space-y-2">
               <div className="relative h-56 sm:h-64 rounded-xl overflow-hidden bg-[#F1F5F9] border border-[#CBD5E1]">
                 <img 
-                  src={charger.photos[activePhotoIndex] || 'https://images.unsplash.com/photo-1558441719-798481498b3f?w=800'} 
+                  src={charger.photos[activePhotoIndex] || nearbyPhoto?.url || '/icons/charger-placeholder.svg'}
                   alt={charger.title} 
                   className="w-full h-full object-cover"
                 />
+                {!charger.photos.length && nearbyPhoto && <a href={`https://www.mapillary.com/app/?pKey=${encodeURIComponent(nearbyPhoto.id)}`} target="_blank" rel="noreferrer" className="absolute bottom-2 right-2 rounded-md bg-black/75 px-2 py-1 text-[10px] text-white">Image by {nearbyPhoto.creatorName} · © Mapillary · CC BY-SA</a>}
                 <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-white font-mono text-[11px] border border-white/20">
                   {charger.powerKw > 0 ? `${charger.powerKw} kW` : '—'} • {charger.connectorTypes.length ? charger.connectorTypes.join(' / ') : '—'}
                 </div>
@@ -209,6 +242,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
                 <span className="font-mono text-base font-bold text-[#16A34A] uppercase">{charger.locationType || 'Hub'}</span>
               </div>
             </div>
+            {charger.dataSources?.length ? <p className="text-[11px] text-[#64748B]">Specs from {charger.dataSources.join(' + ')}{charger.dataUpdatedAt ? ` · Dataset updated ${new Date(charger.dataUpdatedAt).toLocaleDateString()}` : ''}{charger.sourceUrl ? <> · <a href={charger.sourceUrl} target="_blank" rel="noreferrer" className="underline">Operator details</a></> : null}</p> : null}
 
             {/* Description & Amenities */}
             <div className="space-y-2">
@@ -467,7 +501,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
             </div>
           )}
 
-        </div>
+        </div>}
 
       </div>
     </div>

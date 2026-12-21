@@ -30,6 +30,13 @@ import { useApp } from '../../context/AppContext';
 import { ChargerListing, Booking } from '../../types';
 import { ReceiptModal } from '../Common/ReceiptModal';
 import { ChargerInspectionModal } from '../Common/ChargerInspectionModal';
+import { CountUp } from '../Common/CountUp';
+
+function bookingCalendarDate(booking: Booking) {
+  const date = new Date(booking.queueCreatedAt || Date.now());
+  if (booking.startTime.startsWith('Tomorrow')) date.setDate(date.getDate() + 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
 
 interface HostDashboardProps {
   onOpenListingWizard: () => void;
@@ -57,6 +64,9 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
   const [timeframe, setTimeframe] = useState<'day' | 'week' | 'month'>('week');
   const [selectedChargerForDetail, setSelectedChargerForDetail] = useState<ChargerListing | null>(null);
   const [selectedReceiptBooking, setSelectedReceiptBooking] = useState<Booking | null>(null);
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [calendarDay, setCalendarDay] = useState(() => bookingCalendarDate({ queueCreatedAt: new Date().toISOString(), startTime: '' } as Booking));
+  const [hoverDay, setHoverDay] = useState<number | null>(null);
 
   // Filter strictly for chargers listed by this Hub Operator
   const myChargers = chargers.filter(c => 
@@ -69,7 +79,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
   // Incoming driver booking requests for this Hub Operator's stations only
   const pendingRequests = bookings.filter(b => 
     b.status === 'requested' && myChargers.some(c => c.id === b.chargerId)
-  );
+  ).sort((a, b) => Number(Boolean(b.priorityMember)) - Number(Boolean(a.priorityMember)) || new Date(a.queueCreatedAt || 0).getTime() - new Date(b.queueCreatedAt || 0).getTime());
 
   // Relevant bookings for this host's chargers
   const myChargerIds = new Set(myChargers.map(c => c.id));
@@ -105,6 +115,10 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
 
   return (
     <div className="space-y-6 font-sans">
+      <section className="rounded-card border border-[#D7D1C5] bg-white p-4">
+        <button type="button" onClick={() => setShowCalendar(!showCalendar)} aria-expanded={showCalendar} className="flex items-center gap-2 font-semibold"><Calendar className="h-4 w-4" /> Booking calendar {showCalendar ? '−' : '+'}</button>
+        {showCalendar && <div className="mt-4 space-y-3"><label className="flex items-center gap-2 text-sm">Date <input type="date" value={calendarDay} onChange={event => setCalendarDay(event.target.value)} className="rounded-lg border px-2 py-1" /></label><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{hostBookings.filter(b => ['requested','confirmed','active'].includes(b.status) && bookingCalendarDate(b) === calendarDay).map(b => <article key={b.id} className="rounded-xl border p-3 text-sm"><strong>{b.chargerTitle}</strong><p>{b.startTime} · {b.durationHours} h</p><p className="text-xs text-[#625F56]">{b.driverName} · {b.status}</p></article>)}{!hostBookings.some(b => ['requested','confirmed','active'].includes(b.status) && bookingCalendarDate(b) === calendarDay) && <p className="text-sm text-[#625F56]">No bookings for this date.</p>}</div></div>}
+      </section>
       
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-[#BAE6FD] rounded-card p-6 shadow-sm">
@@ -446,7 +460,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
               </div>
             ) : (
               <div className="w-full h-56 pt-2">
-                <svg viewBox="0 0 700 220" className="w-full h-full overflow-visible">
+                <svg viewBox="0 0 700 220" className="chart-reveal w-full h-full overflow-visible" aria-label="Weekly energy activity">
                   <defs>
                     <linearGradient id="areaGradientLight" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#0284C7" stopOpacity="0.25" />
@@ -477,9 +491,10 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
                   {chartDataWeekly.map((d, idx) => (
                     <circle
                       key={idx}
+                      onMouseEnter={() => setHoverDay(idx)} onMouseLeave={() => setHoverDay(null)}
                       cx={idx * 116.6}
                       cy={Math.round(200 - (d.kwh / maxChartKwh) * 150)}
-                      r="4.5"
+                      r={hoverDay === idx ? 8 : 4.5}
                       fill="#FFFFFF"
                       stroke="#0284C7"
                       strokeWidth="3"
@@ -490,9 +505,9 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
                 {/* X Axis */}
                 <div className="flex justify-between text-[11px] font-mono text-[#64748B] pt-2 px-1">
                   {chartDataWeekly.map(d => (
-                    <div key={d.label} className="text-center">
+                    <div key={d.label} className="text-center" onMouseEnter={() => setHoverDay(chartDataWeekly.indexOf(d))} onMouseLeave={() => setHoverDay(null)}>
                       <div>{d.label}</div>
-                      <div className="text-[10px] text-[#0F172A] font-bold">{d.kwh} kWh</div>
+                      <div className="text-[10px] text-[#0F172A] font-bold"><CountUp value={d.kwh} decimals={1} /> kWh</div>
                     </div>
                   ))}
                 </div>
@@ -515,6 +530,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
               <span className="text-xs uppercase font-mono font-bold text-[#64748B] tracking-wider">Driver Requests</span>
               <span className="text-[10px] font-mono font-bold text-[#0284C7]">{pendingRequests.length} pending approval</span>
             </div>
+            {pendingRequests.some(request => request.priorityMember) && <p className="text-[11px] text-[#64748B]">Priority members are listed before standard requests. Requests within each group stay in arrival order.</p>}
 
             {pendingRequests.length === 0 ? (
               <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-[#64748B]">
@@ -527,7 +543,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
                 {pendingRequests.map(req => (
                   <div key={req.id} className="p-3.5 rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] space-y-2 font-mono">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#0F172A]">{req.driverName}</span>
+                      <span className="flex items-center gap-2 font-bold text-[#0F172A]">{req.driverName}{req.priorityMember && <span className="rounded-full border border-[#A3E635] bg-[#E8F2D2] px-2 py-0.5 text-[9px] font-bold text-[#1C1917]">PRIORITY MEMBER</span>}</span>
                       <span className="text-[#0284C7] font-bold">{formatCurrency(req.totalAmount)}</span>
                     </div>
                     <div className="text-[11px] text-[#64748B]">

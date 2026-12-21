@@ -99,7 +99,7 @@ export const BatteryDeliveryModal: React.FC<BatteryDeliveryModalProps> = ({ onCl
     d => d.driverId === currentUser?.id && d.status !== 'delivered' && d.status !== 'cancelled'
   );
 
-  const deliveryFee = 120;
+  const deliveryFee = Math.max(50, Math.round((50 + nearestHub.distanceKm * 18) / 10) * 10);
   const batterySwapFee = 280;
   const totalCost = deliveryFee + batterySwapFee;
 
@@ -453,7 +453,7 @@ export const BatteryDeliveryModal: React.FC<BatteryDeliveryModalProps> = ({ onCl
                 <span>{formatCurrency(batterySwapFee)}</span>
               </div>
               <div className="flex justify-between text-[#64748B] text-[11px]">
-                <span>On-Demand Express Delivery Fee</span>
+                <span>Delivery · {nearestHub.distanceKm.toFixed(1)} km from {nearestHub.hostName}</span>
                 <span>{formatCurrency(deliveryFee)}</span>
               </div>
               <div className="pt-2 border-t border-[#BAE6FD] flex justify-between font-bold text-sm text-[#0F172A]">

@@ -67,8 +67,10 @@ Import the Git repository in Vercel. Use `npm run build`; Vite outputs static as
 
 ## Tech stack
 
-React 18, TypeScript, Vite, Tailwind CSS, Leaflet, Neon Auth client, Vercel serverless functions, Gemini, Groq, and OpenStreetMap/Overpass.
+React 18, TypeScript, Vite, Tailwind CSS, Leaflet, Neon Auth client, Vercel serverless functions, Gemini, Groq, OpenStreetMap/Overpass, Open Charge Map, and Mapillary.
 
 ### Public charging station search
 
-Nearby public stations are retrieved server-side through Open Charge Map. Set `OCM_API_KEY` locally and in Vercel. Register a free app key at Open Charge Map under My Profile → My Apps. Requests are cached at Vercel for five minutes. OCM is a community service with fair-use limits and no uptime guarantee; data can be incomplete or stale. Public station cards are for discovery/walk-in information and do not represent live EVIO reservations.
+Nearby public station specifications combine Open Charge Map results with the supplied `data/charging_stations.csv` dataset. Records within 80 metres are merged when names agree; CSV fills missing OCM connector, power, or pricing fields. The dataset is deployed with the `api/stations.ts` function using `vercel.json`; replace the file to publish a newer export. Set `OCM_API_KEY` locally and in Vercel. OCM data may be incomplete or stale, and public stations do not represent live EVIO reservations.
+
+When an OCM station has no photo, the details panel can show a Mapillary image located within 35 metres. Mapillary imagery is nearby street-level context and is not guaranteed to depict the charger. Set `MAPILLARY_ACCESS_TOKEN` locally and in Vercel as a server-only variable (do not use a `VITE_` prefix). The image links to its Mapillary page and displays attribution. Mapillary does not provide connector or power specifications.

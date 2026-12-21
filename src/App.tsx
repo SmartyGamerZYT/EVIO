@@ -17,13 +17,12 @@ import { BatteryDeliveryModal } from './components/Driver/BatteryDeliveryModal';
 import { FranchiseModal } from './components/Franchise/FranchiseModal';
 import { V2VReverseChargingModal } from './components/Driver/V2VReverseChargingModal';
 import { JourneyPredictionView } from './components/Driver/JourneyPredictionView';
-import { Zap, ShieldCheck } from 'lucide-react';
 
 const MainApp: React.FC = () => {
   const { currentUser, role } = useApp();
   const [authMode, setAuthMode] = useState<'landing' | 'signin' | 'signup'>('landing');
 
-  const [currentTab, setCurrentTab] = useState<'driver' | 'bookings' | 'host' | 'admin' | 'journey'>('driver');
+  const [currentTab, setCurrentTab] = useState<'driver' | 'bookings' | 'host' | 'admin' | 'journey'>(() => new URLSearchParams(window.location.search).has('origin') ? 'journey' : 'driver');
   const [showListingWizard, setShowListingWizard] = useState(false);
   const [showActiveSession, setShowActiveSession] = useState(false);
   const [showWalletModal, setShowWalletModal] = useState(false);
@@ -54,7 +53,7 @@ const MainApp: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#BAE6FD] selection:text-[#0369A1]">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans selection:bg-[#BAE6FD] selection:text-[#0369A1]">
       
       {/* Top Navigation */}
       <Navbar
@@ -170,24 +169,16 @@ const MainApp: React.FC = () => {
         />
       )}
 
-      {/* Technical Footer (DESIGN.md: Technical tone & reliability) */}
-      <footer className="border-t border-[#BAE6FD] bg-white py-5 px-4 sm:px-8 mt-12 text-xs text-[#64748B] font-mono">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-5 h-5 rounded bg-[#E0F2FE] text-[#0284C7] flex items-center justify-center font-bold">
-              <Zap className="w-3 h-3 fill-[#0284C7] text-[#0284C7]" />
-            </div>
-            <span className="font-bold text-[#0F172A] tracking-wider">EVIO TELEMETRY v1.0</span>
-            <span className="hidden md:inline text-[#64748B]">• Decentralized EV Charging Grid</span>
-          </div>
-
-          <div className="flex items-center gap-6 text-[11px]">
-            <span className="flex items-center gap-1.5 text-[#16A34A]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Electrical Safety Certified</span>
-            </span>
-            <span className="text-[#0284C7] font-semibold">White & Sky Blue Grid</span>
-          </div>
+      <footer className="mt-12 border-t border-[#D7D1C5] bg-[#F4F1E9] px-4 py-7 text-sm text-[#5D5A52] sm:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <a href="#top" onClick={e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="flex items-center gap-2 font-semibold text-[#1C1917]" aria-label="EVIO, back to top">
+            <img src="/icons/evio.svg" alt="" className="h-8 w-8 rounded-xl" /> EVIO
+          </a>
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <a href="/#about" className="transition-colors hover:text-[#1C1917]">About us</a>
+            <a href="mailto:contact@evio.com" className="transition-colors hover:text-[#1C1917]">Contact us</a>
+          </nav>
+          <span className="text-xs">© {new Date().getFullYear()} EVIO. All rights reserved.</span>
         </div>
       </footer>
 

@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/stations.ts": {
+      "includeFiles": "data/charging_stations.csv"
+    }
+  }
+}

@@ -33,7 +33,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
   onBook,
   distanceKm = 1.8,
 }) => {
-  const { currentUser, formatCurrency } = useApp();
+  const { currentUser, formatCurrency, toggleSavedCharger } = useApp();
 
   const userConnector = currentUser?.vehicle?.connector;
   const isCompatible = userConnector && charger.connectorTypes.length ? charger.connectorTypes.includes(userConnector) : true;
@@ -50,6 +50,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
       <div>
         {/* Photo & Status Banner */}
         <div className="relative h-44 rounded-xl overflow-hidden mb-4 bg-[#F1F5F9]">
+          <button aria-label="Toggle saved charger" aria-pressed={Boolean(currentUser?.savedChargerIds?.includes(charger.id))} onClick={event => { event.stopPropagation(); toggleSavedCharger(charger.id); }} className="absolute right-3 top-3 z-10 rounded-full bg-white px-3 py-2 text-sm font-semibold text-[#1C1917]">{currentUser?.savedChargerIds?.includes(charger.id) ? '♥ Saved' : '♡ Save'}</button>
           <img 
             src={charger.photos[0] || '/icons/charger-placeholder.svg'} 
             alt={charger.title} 
