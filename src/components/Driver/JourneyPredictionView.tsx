@@ -91,7 +91,7 @@ async function geocodeLocation(query: string, fallbackCoords: [number, number]):
     console.warn('Nominatim geocode fallback:', e);
   }
 
-  return fallbackCoords;
+  throw new Error(`Could not find ${query}. Try a more specific location.`);
 }
 
 // Haversine road distance helper (km)
@@ -187,13 +187,14 @@ export const JourneyPredictionView: React.FC = () => {
     catch { setShareMessage(url.toString()); }
   };
   const [routeError, setRouteError] = useState('');
+  const [routePlanned, setRoutePlanned] = useState(false);
   const [originCoords, setOriginCoords] = useState<[number, number]>([18.5204, 73.8567]);
   const [destCoords, setDestCoords] = useState<[number, number]>([19.0760, 72.8777]);
-  const [tripDistanceKm, setTripDistanceKm] = useState<number>(148);
+  const [tripDistanceKm, setTripDistanceKm] = useState<number>(0);
   const [isGeocoding, setIsGeocoding] = useState<boolean>(false);
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('tata-nexon-ev');
-  const [startSocPercentage, setStartSocPercentage] = useState<number>(45);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+  const [startSocPercentage, setStartSocPercentage] = useState<number>(0);
   const [drivingMode, setDrivingMode] = useState<'eco' | 'normal' | 'sport'>('normal');
   const [acEnabled, setAcEnabled] = useState<boolean>(true);
 
@@ -215,7 +216,7 @@ export const JourneyPredictionView: React.FC = () => {
     setRouteError('');
     setIsGeocoding(true);
     try {
-      const oCoords = await geocodeLocation(oQuery, originCoords);
+      const oCoords = oQuery === 'Current Location' ? userCoords : await geocodeLocation(oQuery, originCoords);
       const dCoords = await geocodeLocation(dQuery, destCoords);
       const stopCoords = await Promise.all(stops.filter(s => s.trim()).map(s => geocodeLocation(s, oCoords)));
       const points = [oCoords, ...stopCoords, dCoords];
@@ -224,8 +225,12 @@ export const JourneyPredictionView: React.FC = () => {
       setOriginCoords(oCoords);
       setDestCoords(dCoords);
       setTripDistanceKm(dist);
+      setRoutePlanned(true);
       setPlannedStops(stopCoords);
       if (stopCoords.length) setDestCoords(dCoords);
+    } catch (error) {
+      setRoutePlanned(false);
+      setRouteError(error instanceof Error ? error.message : 'Could not plan the route.');
     } finally {
       setIsGeocoding(false);
     }
@@ -253,7 +258,7 @@ export const JourneyPredictionView: React.FC = () => {
 
     const optimalStopTargetKm = Math.min(tripDistanceKm * 0.55, Math.max(25, criticalThresholdKm - 10));
 
-    const stopRatio = optimalStopTargetKm / tripDistanceKm;
+    const stopRatio = tripDistanceKm > 0 ? optimalStopTargetKm / tripDistanceKm : 0;
     const estimatedStopLat = originCoords[0] + (destCoords[0] - originCoords[0]) * stopRatio;
     const estimatedStopLng = originCoords[1] + (destCoords[1] - originCoords[1]) * stopRatio;
 
@@ -469,7 +474,7 @@ export const JourneyPredictionView: React.FC = () => {
     }
     map.fitBounds(bounds, { padding: [50, 50] });
 
-  }, [originCoords, destCoords, plannedStops, prediction, originInput, destInput, startSocPercentage, tripDistanceKm, formatCurrency]);
+  }, [originCoords, destCoords, plannedStops, prediction, originInput, destInput, startSocPercentage, tripDistanceKm, formatCurrency, routePlanned, selectedVehicleId]);
 
   return (
     <div className="space-y-5 font-sans">
@@ -582,27 +587,13 @@ export const JourneyPredictionView: React.FC = () => {
               )}
             </button>
 
-            {/* Distance Slider */}
-            <div className="pt-2 border-t border-[#E2E8F0]">
+            {/* Calculated distance */}
+            {routePlanned && <div className="pt-2 border-t border-[#E2E8F0]">
               <div className="flex items-center justify-between text-xs font-mono mb-1">
                 <span className="font-bold text-[#475569]">DISTANCE</span>
                 <span className="font-bold text-[#0284C7]">{tripDistanceKm} km</span>
               </div>
-              <input
-                type="range"
-                min={20}
-                max={500}
-                step={5}
-                value={tripDistanceKm}
-                onChange={e => setTripDistanceKm(Number(e.target.value))}
-                className="w-full accent-[#0284C7] cursor-pointer"
-              />
-              <div className="flex justify-between text-[10px] font-mono text-[#94A3B8]">
-                <span>20 km</span>
-                <span>250 km</span>
-                <span>500 km</span>
-              </div>
-            </div>
+            </div>}
           </div>
 
           {/* Vehicle & Energy Settings */}
@@ -622,6 +613,7 @@ export const JourneyPredictionView: React.FC = () => {
                 onChange={e => setSelectedVehicleId(e.target.value)}
                 className="w-full px-3 py-2 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl focus:outline-none focus:border-[#0284C7] font-mono text-[#0F172A]"
               >
+                <option value="" disabled>Select your EV model</option>
                 {VEHICLE_PROFILES.map(v => (
                   <option key={v.id} value={v.id}>
                     {v.name}
@@ -644,15 +636,7 @@ export const JourneyPredictionView: React.FC = () => {
                   {startSocPercentage}%
                 </span>
               </div>
-              <input
-                type="range"
-                min={10}
-                max={100}
-                step={5}
-                value={startSocPercentage}
-                onChange={e => setStartSocPercentage(Number(e.target.value))}
-                className="w-full accent-[#0284C7] cursor-pointer"
-              />
+              <input type="number" min={0} max={100} placeholder="Enter battery percentage" value={startSocPercentage || ''} onChange={e => setStartSocPercentage(Math.max(0, Math.min(100, Number(e.target.value))))} className="w-full rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A]" />
             </div>
 
             {/* Driving Mode Buttons */}
@@ -710,7 +694,7 @@ export const JourneyPredictionView: React.FC = () => {
             </div>
 
             {/* Range summary preview */}
-            <div className="p-3 bg-[#F0F9FF] border border-[#BAE6FD] rounded-xl text-xs font-mono space-y-1">
+            {selectedVehicleId && startSocPercentage > 0 && <div className="p-3 bg-[#F0F9FF] border border-[#BAE6FD] rounded-xl text-xs font-mono space-y-1">
               <div className="flex justify-between text-[#64748B]">
                 <span>Consumption:</span>
                 <span className="font-bold text-[#0F172A]">{prediction.effectiveWhPerKm} Wh/km</span>
@@ -719,7 +703,7 @@ export const JourneyPredictionView: React.FC = () => {
                 <span>Usable Range:</span>
                 <span className="font-bold text-[#0284C7]">{prediction.initialUsableRangeKm} km</span>
               </div>
-            </div>
+            </div>}
 
           </div>
 
@@ -727,6 +711,7 @@ export const JourneyPredictionView: React.FC = () => {
 
         {/* Right Column: Prediction Results, Leaflet Map & Stop Recommendation */}
         <div className="lg:col-span-8 space-y-4">
+          {(!routePlanned || !selectedVehicleId || startSocPercentage <= 0) ? <div className="rounded-card border border-[#D7D1C5] bg-white p-6 text-sm text-[#625F56]">Enter your route, EV model and battery percentage to see the journey prediction.</div> : <>
           
           {/* Discharge Alert or Safe Journey Banner */}
           {prediction.willDischarge ? (
@@ -974,6 +959,7 @@ export const JourneyPredictionView: React.FC = () => {
 
           </div>
 
+          </>}
         </div>
 
       </div>

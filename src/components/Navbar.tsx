@@ -20,7 +20,7 @@ import {
   Radio,
   Navigation
 } from 'lucide-react';
-import { useApp, Currency } from '../context/AppContext';
+import { useApp } from '../context/AppContext';
 import { ThemeToggle } from './ThemeToggle';
 
 interface NavbarProps {
@@ -52,8 +52,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     logoutUser,
     role, 
     switchRole, 
-    currency,
-    setCurrency,
     formatCurrency, 
     activeBooking,
     notifications,
@@ -63,7 +61,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showCurrencyMenu, setShowCurrencyMenu] = useState(false);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
@@ -73,11 +70,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const unreadNotifications = notifications.filter(n => !n.read).length;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#BAE6FD] px-4 lg:px-8 py-3 shadow-xs">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+    <header className="evio-dashboard-header sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#BAE6FD] px-4 lg:px-8 py-3 shadow-xs">
+      <div className="header-content max-w-[1800px] mx-auto flex items-center justify-between gap-3">
         
         {/* Brand / Logo */}
-        <div className="flex items-center gap-6">
+        <div className="header-brand flex min-w-0 items-center gap-3">
           <div 
             onClick={() => setCurrentTab('driver')}
             className="flex items-center gap-2.5 cursor-pointer group"
@@ -156,7 +153,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Right side controls */}
-        <div className="flex items-center gap-2">
+        <div className="header-actions flex min-w-0 items-center gap-2">
           <ThemeToggle className="hidden sm:inline-flex" />
 
           {/* Battery Delivery Button (Driver Only) */}
@@ -217,32 +214,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="text-[#64748B] hidden md:inline">({activeBooking.activeSession.flowRateKw} kW)</span>
             </button>
           )}
-
-          {/* Currency Switcher */}
-          <div className="relative">
-            <button
-              onClick={() => setShowCurrencyMenu(!showCurrencyMenu)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#CBD5E1] hover:border-[#0284C7] text-xs font-mono text-[#475569] transition-all shadow-xs"
-            >
-              <span className="text-[#0284C7] font-bold">{currency}</span>
-              <ChevronDown className="w-3 h-3 text-[#64748B]" />
-            </button>
-
-            {showCurrencyMenu && (
-              <div className="absolute right-0 mt-2 w-32 bg-white border border-[#BAE6FD] rounded-xl shadow-xl py-1 z-50">
-                {(['USD', 'EUR', 'GBP', 'INR'] as Currency[]).map(c => (
-                  <button
-                    key={c}
-                    onClick={() => { setCurrency(c); setShowCurrencyMenu(false); }}
-                    className={`w-full text-left px-3 py-1.5 text-xs font-mono flex items-center justify-between hover:bg-[#F0F9FF] ${currency === c ? 'text-[#0284C7] font-bold' : 'text-[#0F172A]'}`}
-                  >
-                    <span>{c}</span>
-                    {currency === c && <CheckCircle2 className="w-3.5 h-3.5 text-[#0284C7]" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
 
           {/* Balance Pill */}
           {currentUser && (

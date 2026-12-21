@@ -186,3 +186,30 @@ html[data-theme="dark"] .landing-page .hero-float span { color: #F4F1EA !importa
 @keyframes chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .chart-reveal { animation: chart-reveal .8s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .chart-reveal { animation: none; } }
+
+/* Dashboard header */
+.evio-dashboard-header .header-content { width: 100%; }
+.evio-dashboard-header .header-brand > div:first-child { flex-shrink: 0; }
+.evio-dashboard-header .header-actions { flex-shrink: 0; }
+.evio-dashboard-header .header-actions button { white-space: nowrap; }
+@media (min-width: 768px) and (max-width: 1450px) {
+  .evio-dashboard-header .header-actions > button > span:not(.animate-pulse) { display: none; }
+  .evio-dashboard-header .header-brand nav { gap: 2px; }
+  .evio-dashboard-header .header-brand nav button { padding-inline: 9px; }
+  .evio-dashboard-header .header-actions { gap: 6px; }
+}
+html[data-theme="dark"] .evio-dashboard-header { background: #22231f !important; color: #f4f1ea !important; border-color: #44443c !important; }
+html[data-theme="dark"] .evio-dashboard-header nav,
+html[data-theme="dark"] .evio-dashboard-header .header-actions button { background-color: #30312b !important; border-color: #505149 !important; color: #f4f1ea !important; }
+html[data-theme="dark"] .evio-dashboard-header .header-brand span,
+html[data-theme="dark"] .evio-dashboard-header .header-actions button span,
+html[data-theme="dark"] .evio-dashboard-header button svg { color: #f4f1ea !important; }
+html[data-theme="dark"] .evio-dashboard-header nav button.text-white { background-color: #f4f1ea !important; color: #1c1917 !important; }
+html[data-theme="dark"] .evio-dashboard-header nav button.text-white svg { color: #1c1917 !important; }
+html[data-theme="dark"] .evio-dashboard-header .header-actions .absolute { background-color: #30312b; }
+@media (max-width: 767px) {
+  .evio-dashboard-header .header-content { flex-direction: column; align-items: stretch; }
+  .evio-dashboard-header .header-brand { justify-content: flex-start; }
+  .evio-dashboard-header .header-actions { width: 100%; overflow-x: auto; padding-bottom: 2px; }
+}
+html[data-theme="dark"] .info-page, html[data-theme="dark"] .info-footer { background: #22231f !important; color: #f4f1ea !important; border-color: #44443c !important; }

@@ -17,9 +17,11 @@ import { BatteryDeliveryModal } from './components/Driver/BatteryDeliveryModal';
 import { FranchiseModal } from './components/Franchise/FranchiseModal';
 import { V2VReverseChargingModal } from './components/Driver/V2VReverseChargingModal';
 import { JourneyPredictionView } from './components/Driver/JourneyPredictionView';
+import { InfoPage } from './components/InfoPages';
 
 const MainApp: React.FC = () => {
   const { currentUser, role } = useApp();
+  const infoPage = new URLSearchParams(window.location.search).get('page');
   const [authMode, setAuthMode] = useState<'landing' | 'signin' | 'signup'>('landing');
 
   const [currentTab, setCurrentTab] = useState<'driver' | 'bookings' | 'host' | 'admin' | 'journey'>(() => new URLSearchParams(window.location.search).has('origin') ? 'journey' : 'driver');
@@ -45,6 +47,8 @@ const MainApp: React.FC = () => {
       setCurrentTab('admin');
     }
   }, [role]);
+
+  if (infoPage === 'about' || infoPage === 'contact') return <InfoPage page={infoPage} />;
 
   // If no user is logged in, show the AuthScreen
   if (!currentUser) {
@@ -175,8 +179,8 @@ const MainApp: React.FC = () => {
             <img src="/icons/evio.svg" alt="" className="h-8 w-8 rounded-xl" /> EVIO
           </a>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <a href="/#about" className="transition-colors hover:text-[#1C1917]">About us</a>
-            <a href="mailto:contact@evio.com" className="transition-colors hover:text-[#1C1917]">Contact us</a>
+            <a href="/?page=about" className="transition-colors hover:text-[#1C1917]">About us</a>
+            <a href="/?page=contact" className="transition-colors hover:text-[#1C1917]">Contact us</a>
           </nav>
           <span className="text-xs">© {new Date().getFullYear()} EVIO. All rights reserved.</span>
         </div>

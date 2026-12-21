@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowDownRight, ArrowRight, BatteryCharging, MapPin, ShieldCheck, Zap } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
+import { SiteFooter } from './InfoPages';
 
 interface LandingPageProps { onSignIn: () => void; onCreateAccount: () => void }
 
@@ -37,7 +38,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSignIn, onCreateAcco
             <button onClick={onCreateAccount} className="rounded-xl border border-[#1C1917] bg-[#1C1917] px-7 py-4 text-base font-semibold text-[#F4F1EA] transition hover:bg-[#302D28]">Explore EVIO <ArrowRight className="ml-3 inline h-5 w-5" /></button>
             <a href="#how-it-works" className="rounded-xl px-6 py-4 text-base font-semibold text-[#1C1917] hover:bg-[#ECE8DE]">How it works <ArrowDownRight className="ml-2 inline h-5 w-5" /></a>
           </div>
-          <p className="mt-5 text-xs text-[#87988F]">Station details come from community map data and may need verification.</p>
         </div>
 
         <div className="relative mx-auto flex min-h-[440px] w-full max-w-xl items-center justify-center sm:min-h-[520px]">
@@ -49,7 +49,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSignIn, onCreateAcco
             <div className="my-7 h-px bg-[#E7ECE7]" />
             <div className="flex items-center justify-between text-sm text-[#71847A]"><span>Discover. Connect. Charge.</span><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#316A53] text-white"><ArrowRight className="h-5 w-5" /></span></div>
           </div>
-          <div className="hero-float absolute right-0 top-[18%] rounded-2xl border border-[#D7D1C5] bg-[#FBFAF6] px-5 py-4 shadow-[0_14px_40px_rgba(28,25,23,0.10)]"><span className="flex items-center gap-2.5 text-sm font-semibold text-[#1C1917]"><MapPin className="h-5 w-5 text-[#6D8B24]" /> Nearby charging, found</span><span className="mt-1 block pl-7 text-xs text-[#716E65]">Explore stations around you</span></div>
+          <div className="hero-float absolute right-0 top-[18%] rounded-2xl border border-[#D7D1C5] bg-[#FBFAF6] px-5 py-4 shadow-[0_14px_40px_rgba(28,25,23,0.10)]"><span className="flex items-center gap-2.5 text-sm font-semibold text-[#1C1917]"><MapPin className="h-5 w-5 text-[#6D8B24]" /> Nearby chargers</span></div>
           <div className="hero-float absolute bottom-[12%] left-0 rounded-2xl border border-[#D7D1C5] bg-[#FBFAF6] px-5 py-4 shadow-[0_14px_40px_rgba(28,25,23,0.10)]"><span className="flex items-center gap-2.5 text-sm font-semibold text-[#1C1917]"><Zap className="h-5 w-5 text-[#6D8B24]" /> Made for the EV community</span></div>
         </div>
       </section>
@@ -65,6 +65,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSignIn, onCreateAcco
 
       <section id="about" className="mx-auto flex max-w-[1600px] flex-col items-start justify-between gap-6 px-5 py-16 sm:flex-row sm:items-center lg:px-10"><div><h2 className="text-3xl font-semibold tracking-tight text-[#1C1917]">Make your next stop count.</h2><p className="mt-2 text-[#625F56]">EVIO helps drivers discover charging locations and gives hosts a place to manage listings.</p></div><button onClick={onCreateAccount} className="rounded-xl bg-[#1C1917] px-6 py-4 font-semibold text-[#F4F1EA] hover:bg-[#302D28]">Create your account <ArrowRight className="ml-2 inline h-4 w-4" /></button></section>
     </main>
-    <footer id="contact" className="border-t border-[#D7D1C5] bg-[#F4F1EA] px-5 py-6 text-sm text-[#625F56]"><div className="mx-auto flex max-w-[1600px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><a href="#home" className="flex items-center gap-2 font-semibold text-[#1C1917]"><img src="/icons/evio.svg" alt="" className="h-8 w-8 rounded-xl" />EVIO</a><nav aria-label="Footer links" className="flex gap-6"><a href="#about" className="hover:text-[#1C1917]">About us</a><a href="mailto:contact@evio.com" className="hover:text-[#1C1917]">Contact us</a></nav><span className="text-xs">© {new Date().getFullYear()} EVIO. All rights reserved.</span></div></footer>
+    <SiteFooter />
   </div>
 );
