@@ -239,20 +239,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const token = await getCloudToken();
       if (!token) return;
       try {
-        const response = await fetch('/api/state', { headers: { Authorization: `Bearer ${token}` } });
+        const response = await fetch('/api/shared-state', { headers: { Authorization: `Bearer ${token}` } });
         if (!response.ok) throw new Error(`State load failed (${response.status})`);
-        const { state } = await response.json();
+        const { rows } = await response.json();
         if (!active) return;
-        if (state) {
-          if (Array.isArray(state.chargers)) setChargers(state.chargers);
-          if (Array.isArray(state.bookings)) setBookings(state.bookings);
-          if (Array.isArray(state.disputes)) setDisputes(state.disputes);
-          if (Array.isArray(state.batteryDeliveries)) setBatteryDeliveries(state.batteryDeliveries);
-          if (Array.isArray(state.franchiseApplications)) setFranchiseApplications(state.franchiseApplications);
-          if (Array.isArray(state.v2vRequests)) setV2vRequests(state.v2vRequests);
-          if (Array.isArray(state.chatMessages)) setChatMessages(state.chatMessages);
-          if (Array.isArray(state.onlineDrivers)) setOnlineDrivers(state.onlineDrivers);
-          if (Array.isArray(state.paymentRequests)) setPaymentRequests(state.paymentRequests);
+        if (Array.isArray(rows)) {
+          const state: Record<string, unknown[]> = {};
+          for (const row of rows) (state[row.collection] ||= []).push(row.record);
+          if (Array.isArray(state.chargers)) setChargers(state.chargers as ChargerListing[]);
+          if (Array.isArray(state.bookings)) setBookings(state.bookings as Booking[]);
+          if (Array.isArray(state.disputes)) setDisputes(state.disputes as DisputeReport[]);
+          if (Array.isArray(state.batteryDeliveries)) setBatteryDeliveries(state.batteryDeliveries as BatteryDeliveryRequest[]);
+          if (Array.isArray(state.franchiseApplications)) setFranchiseApplications(state.franchiseApplications as FranchiseApplication[]);
+          if (Array.isArray(state.v2vRequests)) setV2vRequests(state.v2vRequests as V2VReverseChargeRequest[]);
+          if (Array.isArray(state.chatMessages)) setChatMessages(state.chatMessages as ChatMessage[]);
+          if (Array.isArray(state.onlineDrivers)) setOnlineDrivers(state.onlineDrivers as ActiveOnlineDriver[]);
+          if (Array.isArray(state.paymentRequests)) setPaymentRequests(state.paymentRequests as ManualPaymentRequest[]);
         }
         setCloudOwnerId(currentUser.id);
       } catch (error) { console.warn('Neon account data unavailable; using local cached data.', error); }
@@ -267,7 +269,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const token = await getCloudToken();
       if (!token || cancelled) return;
       try {
-        const response = await fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ state: stateCollections }) });
+        const response = await fetch('/api/shared-state', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ records: stateCollections }) });
         if (!response.ok) console.warn('Neon state sync failed:', response.status);
       } catch (error) { console.warn('Neon state sync unavailable:', error); }
     }, 700);
