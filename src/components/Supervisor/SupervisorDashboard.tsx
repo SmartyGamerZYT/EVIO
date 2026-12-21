@@ -27,6 +27,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { ChargerListing, FranchiseApplication } from '../../types';
 import { ChargerInspectionModal } from '../Common/ChargerInspectionModal';
+import { downloadHubReport } from '../../utils/hubReport';
 
 export const SupervisorDashboard: React.FC = () => {
   const { 
@@ -66,6 +67,11 @@ export const SupervisorDashboard: React.FC = () => {
   const totalGridCapacityKw = liveListings.reduce((sum, c) => sum + c.powerKw, 0);
   const currentLoadKw = activeSessions.reduce((sum, b) => sum + (b.activeSession?.flowRateKw || 0), 0);
   const loadPercentage = totalGridCapacityKw > 0 ? ((currentLoadKw / totalGridCapacityKw) * 100).toFixed(1) : '0.0';
+  const completedBookings = bookings.filter(b => b.status === 'completed');
+  const networkEnergyEstimate = completedBookings.reduce((sum, b) => sum + (b.activeSession?.currentKwh || b.estimatedKwh || 0), 0);
+  const networkEarningsEstimate = completedBookings.reduce((sum, b) => sum + Math.max(0, b.totalAmount - b.platformFee), 0);
+  const bookingStatusData = ['requested', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'].map(status => ({ status, count: bookings.filter(b => b.status === status).length }));
+  const bookingStatusMax = Math.max(1, ...bookingStatusData.map(item => item.count));
 
   // Distinct Hub hosts from chargers & registrations
   const uniqueHubs = React.useMemo(() => {
@@ -623,6 +629,7 @@ export const SupervisorDashboard: React.FC = () => {
                     <span className="text-base font-bold text-[#16A34A] mt-0.5 block">{selectedHub.liveCount}</span>
                   </div>
                 </div>
+                <button type="button" onClick={() => downloadHubReport(selectedHub.name, selectedHub.chargers, bookings)} className="rounded-lg bg-[#1C1917] px-4 py-2 text-sm font-semibold text-white">Download hub PDF report</button>
               </div>
 
               {/* All Chargers of this Hub */}
@@ -962,13 +969,22 @@ export const SupervisorDashboard: React.FC = () => {
             <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4">
               <div>
                 <h3 className="font-bold text-[#0F172A] font-mono">Substation Feeder Telemetry (Live)</h3>
-                <p className="text-xs text-[#64748B] font-mono">Active Line Monitoring (IEC 61851-1 / NB 777 Grid Standard)</p>
+                <p className="text-xs text-[#64748B] font-mono">Network activity from saved bookings</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#E0F2FE] text-[#0284C7] font-mono text-xs font-bold flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span>
-                <span>Normal Grid Frequency</span>
-              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#64748B] font-mono text-xs font-bold">Booking estimates</span>
             </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border p-3"><div className="text-xs text-[#64748B]">Completed sessions</div><strong className="text-xl">{completedBookings.length}</strong></div>
+              <div className="rounded-xl border p-3"><div className="text-xs text-[#64748B]">Energy estimate</div><strong className="text-xl">{networkEnergyEstimate.toFixed(1)} kWh</strong></div>
+              <div className="rounded-xl border p-3"><div className="text-xs text-[#64748B]">Host earnings estimate</div><strong className="text-xl">{formatCurrency(networkEarningsEstimate)}</strong></div>
+              <div className="rounded-xl border p-3"><div className="text-xs text-[#64748B]">Active load estimate</div><strong className="text-xl">{currentLoadKw.toFixed(1)} kW</strong></div>
+            </div>
+            <section className="rounded-xl border p-4" aria-label="Bookings by status chart">
+              <h4 className="mb-3 font-semibold">Bookings by status</h4>
+              <div className="space-y-2">{bookingStatusData.map(item => <div key={item.status} className="grid grid-cols-[90px_1fr_28px] items-center gap-2 text-xs"><span className="capitalize">{item.status}</span><div className="h-3 overflow-hidden rounded bg-[#F1F5F9]"><div className="h-full rounded bg-[#A3E635]" style={{ width: `${(item.count / bookingStatusMax) * 100}%` }} /></div><span className="text-right">{item.count}</span></div>)}</div>
+            </section>
+            <p className="text-xs text-[#64748B]">Energy and earnings use booking estimates and saved session readings. Live meter telemetry is not connected.</p>
 
             {/* Grid Measurements */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono">
@@ -1046,9 +1062,6 @@ export const SupervisorDashboard: React.FC = () => {
                 <Cpu className="w-4 h-4 text-[#0284C7]" />
                 <span>Substation Load Balancer</span>
               </h4>
-              <p className="text-xs text-[#64748B] font-sans">
-                Dynamic load management throttles charging rates automatically during high local transformer peak hours.
-              </p>
 
               <div className="p-3 bg-[#F0F9FF] border border-[#BAE6FD] rounded-xl space-y-2 text-xs">
                 <div className="flex justify-between font-bold text-[#0F172A]">
@@ -1126,7 +1139,7 @@ export const SupervisorDashboard: React.FC = () => {
       )}
 
       {activeTab === 'payments' && <section className="space-y-3 rounded-card border border-[#BAE6FD] bg-white p-5">
-        <h2 className="text-lg font-bold">Manual payment review</h2><p className="text-xs text-[#64748B]">Approve only after checking the payment outside EVIO. This does not charge a payment method.</p>
+        <h2 className="text-lg font-bold">Manual payment review</h2>
         {paymentRequests.filter(p => p.status === 'pending').length === 0 ? <p className="rounded-xl bg-[#F8FAFC] p-8 text-center text-sm text-[#64748B]">No payments need review.</p> : paymentRequests.filter(p => p.status === 'pending').map(payment => <article key={payment.id} className="flex flex-col gap-3 rounded-xl border border-[#D7D1C5] p-4 sm:flex-row sm:items-center sm:justify-between"><div><strong>{payment.userName}</strong><div className="text-xs text-[#64748B]">{payment.userEmail} · {payment.kind.replace('_',' ')} · {new Date(payment.createdAt).toLocaleString()}</div><div className="mt-1 font-semibold">{formatCurrency(payment.amount)} <span className="text-xs font-normal text-[#64748B]">{payment.plan ? `· ${payment.plan}` : ''}</span></div></div><div className="flex gap-2"><button onClick={() => reviewManualPayment(payment.id, false)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Reject</button><button onClick={() => reviewManualPayment(payment.id, true)} className="rounded-lg bg-[#1C1917] px-3 py-2 text-xs font-semibold text-[#F4F1EA]">Verify payment</button></div></article>)}
       </section>}
 
@@ -1134,9 +1147,6 @@ export const SupervisorDashboard: React.FC = () => {
       {activeTab === 'audit' && (
         <div className="bg-white border border-[#BAE6FD] rounded-card p-6 shadow-sm space-y-4 font-mono">
           <h3 className="font-bold text-[#0F172A] text-sm">Supervisor Security & Safety Audit Trail</h3>
-          <p className="text-xs text-[#64748B] font-sans">
-            Immutable log of earthing inspections, station approvals, operator credentials, and circuit breaker trip telemetry.
-          </p>
 
           <div className="divide-y divide-[#E2E8F0] text-xs">
             <div className="py-3 flex justify-between items-center">

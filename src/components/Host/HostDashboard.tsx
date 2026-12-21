@@ -31,6 +31,7 @@ import { ChargerListing, Booking } from '../../types';
 import { ReceiptModal } from '../Common/ReceiptModal';
 import { ChargerInspectionModal } from '../Common/ChargerInspectionModal';
 import { CountUp } from '../Common/CountUp';
+import { downloadHubReport } from '../../utils/hubReport';
 
 function bookingCalendarDate(booking: Booking) {
   const date = new Date(booking.queueCreatedAt || Date.now());
@@ -94,6 +95,16 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
   const totalEarnings = myChargers.length === 0 ? 0 : activeOrDoneBookings.reduce((sum, b) => sum + (b.totalAmount - b.platformFee), 0);
   const totalSessions = myChargers.length === 0 ? 0 : activeOrDoneBookings.length;
   const totalKwh = myChargers.length === 0 ? 0 : activeOrDoneBookings.reduce((sum, b) => sum + (b.activeSession?.currentKwh || b.estimatedKwh || 0), 0);
+  const completedHostBookings = hostBookings.filter(b => b.status === 'completed');
+  const bookingStatuses = ['requested', 'confirmed', 'active', 'completed', 'cancelled', 'rejected'].map(status => ({ status, count: hostBookings.filter(b => b.status === status).length }));
+  const statusMax = Math.max(1, ...bookingStatuses.map(item => item.count));
+  const chargerStats = myChargers.map(charger => {
+    const sessions = hostBookings.filter(b => b.chargerId === charger.id && ['completed', 'active', 'confirmed'].includes(b.status));
+    return { charger, sessions: sessions.length, kwh: sessions.reduce((sum, b) => sum + (b.activeSession?.currentKwh || b.estimatedKwh || 0), 0), earnings: sessions.reduce((sum, b) => sum + Math.max(0, b.totalAmount - b.platformFee), 0), duration: sessions.length ? sessions.reduce((sum, b) => sum + b.durationHours, 0) / sessions.length : 0 };
+  });
+  const averageDuration = completedHostBookings.length ? completedHostBookings.reduce((sum, b) => sum + b.durationHours, 0) / completedHostBookings.length : 0;
+  const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, count: hostBookings.filter(b => { const match = b.startTime.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i); if (!match) return false; let value = Number(match[1]) % 12; if (match[3]?.toUpperCase() === 'PM') value += 12; return value === hour; }).length }));
+  const busiestHour = hourly.reduce((best, item) => item.count > best.count ? item : best, hourly[0]);
 
   // Dynamic daily telemetry aggregation
   const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -410,6 +421,21 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
       </div>
 
       {/* Grid Telemetry & Power Distribution Chart */}
+      <section className="rounded-card border border-[#D7D1C5] bg-white p-5 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Hub analytics</h2><p className="text-xs text-[#64748B]">Based on this hub’s saved bookings. Energy and earnings are estimates.</p></div><button type="button" onClick={() => downloadHubReport(currentUser?.name || 'Hub', myChargers, hostBookings)} className="rounded-lg bg-[#1C1917] px-4 py-2 text-sm font-semibold text-white">Download PDF report</button></div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <article className="rounded-xl border p-3"><p className="text-xs text-[#64748B]">Energy delivered estimate</p><strong className="text-lg">{totalKwh.toFixed(1)} kWh</strong></article>
+          <article className="rounded-xl border p-3"><p className="text-xs text-[#64748B]">Host earnings estimate</p><strong className="text-lg">{formatCurrency(totalEarnings)}</strong></article>
+          <article className="rounded-xl border p-3"><p className="text-xs text-[#64748B]">Average session duration</p><strong className="text-lg">{averageDuration.toFixed(1)} h</strong></article>
+          <article className="rounded-xl border p-3"><p className="text-xs text-[#64748B]">Busiest booking hour</p><strong className="text-lg">{busiestHour.count ? `${String(busiestHour.hour).padStart(2, '0')}:00` : '—'}</strong></article>
+        </div>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="rounded-xl border p-4"><h3 className="mb-3 font-semibold">Bookings by status</h3><div className="space-y-2">{bookingStatuses.map(item => <div key={item.status} className="grid grid-cols-[82px_1fr_22px] items-center gap-2 text-xs"><span className="capitalize">{item.status}</span><div className="h-2.5 rounded bg-[#F1F5F9]"><div className="h-full rounded bg-[#A3E635]" style={{ width: `${100 * item.count / statusMax}%` }} /></div><span className="text-right">{item.count}</span></div>)}</div></div>
+          <div className="rounded-xl border p-4"><h3 className="mb-3 font-semibold">Busiest hours</h3><div className="flex h-28 items-end gap-1">{hourly.filter((_, i) => i % 2 === 0).map(item => <div key={item.hour} title={`${String(item.hour).padStart(2, '0')}:00 · ${item.count} bookings`} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"><div className="w-full rounded-t bg-[#A3E635]" style={{ height: `${Math.max(3, item.count / Math.max(1, busiestHour.count) * 76)}px` }} /><span className="text-[9px] text-[#64748B]">{String(item.hour).padStart(2, '0')}</span></div>)}</div></div>
+        </div>
+        <div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[620px] text-left text-sm"><thead className="bg-[#F8F6F0] text-xs text-[#625F56]"><tr><th className="p-3">Charger</th><th className="p-3">Power</th><th className="p-3">Sessions</th><th className="p-3">Energy estimate</th><th className="p-3">Earnings estimate</th><th className="p-3">Avg duration</th><th className="p-3">Utilization estimate</th></tr></thead><tbody className="divide-y">{chargerStats.map(({ charger, sessions, kwh, earnings, duration }) => <tr key={charger.id}><td className="p-3 font-medium">{charger.title}</td><td className="p-3">{charger.powerKw} kW</td><td className="p-3">{sessions}</td><td className="p-3">{kwh.toFixed(1)} kWh</td><td className="p-3">{formatCurrency(earnings)}</td><td className="p-3">{duration.toFixed(1)} h</td><td className="p-3">{Math.min(100, sessions * duration / 168 * 100).toFixed(1)}%</td></tr>)}</tbody></table></div>
+        <p className="text-xs text-[#64748B]">Utilization is estimated from booked hours over a 168-hour week. Live meter readings are not connected.</p>
+      </section>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* 8-Column SVG Area Chart */}

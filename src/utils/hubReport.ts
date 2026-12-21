@@ -1,0 +1,14 @@
+import { Booking, ChargerListing } from '../types';
+
+export function downloadHubReport(title: string, chargers: ChargerListing[], bookings: Booking[]) {
+  const ids = new Set(chargers.map(charger => charger.id));
+  const rows = bookings.filter(booking => ids.has(booking.chargerId));
+  const completed = rows.filter(booking => booking.status === 'completed');
+  const kwh = completed.reduce((sum, booking) => sum + (booking.activeSession?.currentKwh || booking.estimatedKwh || 0), 0);
+  const earnings = completed.reduce((sum, booking) => sum + Math.max(0, booking.totalAmount - booking.platformFee), 0);
+  const safe = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
+  const popup = window.open('', '_blank', 'noopener,noreferrer,width=900,height=700');
+  if (!popup) return;
+  popup.document.write(`<!doctype html><html><head><title>${safe(title)} · EVIO report</title><style>body{font:14px Arial,sans-serif;color:#1c1917;margin:42px}h1{font-size:26px}h2{margin-top:30px}p{color:#625f56}.metrics{display:flex;gap:12px;margin:22px 0}.metric{border:1px solid #d7d1c5;border-radius:10px;padding:14px;flex:1}.metric strong{display:block;font-size:20px;margin-top:8px}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{text-align:left;border-bottom:1px solid #ddd;padding:10px}th{background:#f4f1e9}@media print{body{margin:20mm}button{display:none}}</style></head><body><h1>EVIO Hub Report</h1><h2>${safe(title)}</h2><p>Generated ${new Date().toLocaleString()}</p><div class="metrics"><div class="metric">Chargers<strong>${chargers.length}</strong></div><div class="metric">Completed bookings<strong>${completed.length}</strong></div><div class="metric">Energy estimate<strong>${kwh.toFixed(1)} kWh</strong></div><div class="metric">Earnings estimate<strong>₹${earnings.toFixed(2)}</strong></div></div><h2>Charger breakdown</h2><table><thead><tr><th>Charger</th><th>Power</th><th>Bookings</th><th>Energy estimate</th><th>Earnings estimate</th></tr></thead><tbody>${chargers.map(charger => { const list = completed.filter(booking => booking.chargerId === charger.id); const energy = list.reduce((sum, booking) => sum + (booking.activeSession?.currentKwh || booking.estimatedKwh || 0), 0); const amount = list.reduce((sum, booking) => sum + Math.max(0, booking.totalAmount - booking.platformFee), 0); return `<tr><td>${safe(charger.title)}</td><td>${safe(charger.powerKw)} kW</td><td>${list.length}</td><td>${energy.toFixed(1)} kWh</td><td>₹${amount.toFixed(2)}</td></tr>`; }).join('')}</tbody></table><p>Energy and earnings are estimates calculated from saved booking records. Live charger meter readings are not connected.</p><button onclick="window.print()">Print or save as PDF</button><script>window.onload=()=>window.print()</script></body></html>`);
+  popup.document.close();
+}

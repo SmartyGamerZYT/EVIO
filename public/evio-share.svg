@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#eeebe5"/>
+  <circle cx="926" cy="315" r="238" fill="#dcebb8"/>
+  <circle cx="926" cy="315" r="278" fill="none" stroke="#d3cfc7" stroke-width="2"/>
+  <rect x="730" y="145" width="390" height="340" rx="30" fill="#f4f1ea" stroke="#d3cfc7" stroke-width="2"/>
+  <text x="78" y="112" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#1c1b19">EVIO</text>
+  <text x="78" y="275" font-family="Arial,sans-serif" font-size="78" font-weight="700" fill="#1c1b19">Charge ahead,</text>
+  <text x="78" y="365" font-family="Georgia,serif" font-size="76" font-style="italic" font-weight="700" fill="#658223">with confidence.</text>
+  <text x="78" y="435" font-family="Arial,sans-serif" font-size="27" fill="#62605b">Find chargers and plan your EV journey.</text>
+  <text x="790" y="260" font-family="Georgia,serif" font-size="48" font-weight="700" fill="#1c1b19">Good energy</text>
+  <text x="790" y="318" font-family="Georgia,serif" font-size="48" font-weight="700" fill="#1c1b19">starts here.</text>
+  <circle cx="790" cy="390" r="25" fill="#075744"/><path d="M779 390h22m-9-9 9 9-9 9" fill="none" stroke="#fff" stroke-width="3"/>
+  <text x="830" y="398" font-family="Arial,sans-serif" font-size="21" fill="#62605b">One stop at a time</text>
+</svg>
