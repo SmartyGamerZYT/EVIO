@@ -1,95 +1,147 @@
-# EVIO website working flow
+# EVIO working flow
 
-## System map
+## System overview
 
 ```mermaid
 flowchart TD
-  Visitor[Visitor opens EVIO in browser] --> Web[React + Vite UI]
-  Web --> Auth{Sign-in path}
-  Auth -->|Google button| NeonAuth[Neon Auth managed service]
-  NeonAuth --> Google[Google OAuth]
-  Google --> NeonAuth
-  NeonAuth --> Profile[Client maps session to driver profile]
-  Auth -->|Demo email/password| Demo[Local demo-account logic]
-  Profile --> AppState[AppContext client state]
-  Demo --> AppState
-  AppState --> Storage[(Browser localStorage)]
-  Web --> Map[Leaflet map + OpenStreetMap tiles]
-  Map --> Overpass[Public Overpass API]
-  Overpass --> Map
-  Web --> AIUI[AI assistant drawer]
-  AIUI --> AIFunction[Vercel /api/ai]
-  AIFunction --> Gemini[Gemini primary]
-  AIFunction --> Groq[Groq fallback]
-  AppState --> Booking[Booking and session simulation]
-  Booking --> Storage
-  AppState --> Franchise[Franchise applications and supervisor review]
-  Franchise --> Storage
-  AppState --> Extras[Wallet, chat, V2V, battery delivery, disputes]
-  Extras --> Storage
-  DB[(Neon Postgres)] -. DATABASE_URL configured but no app query routes yet .- AIFunction
+  Visitor[Browser] --> Landing[Landing page]
+  Landing --> Auth[Neon Auth]
+  Auth --> Google[Google sign-in]
+  Auth --> App[React application]
+  App --> Context[AppContext]
+  Context --> State[Shared records API]
+  Context --> Queue[Booking queue API]
+  State --> DB[(Neon Postgres)]
+  Queue --> DB
+  App --> Map[Leaflet and OpenStreetMap tiles]
+  Context --> Stations[Station API]
+  Stations --> OCM[Open Charge Map]
+  Stations --> CSV[Station CSV]
+  App --> Images[Mapillary API]
+  App --> AI[AI API]
+  AI --> Gemini[Gemini]
+  AI --> Groq[Groq fallback]
 ```
 
-## Driver discovery and booking
+## Sign-in and profile
+
+The landing page opens the sign-in or registration screen. Neon Auth handles email credentials and Google sign-in. Registration can display an email verification code form. After a session is returned, EVIO creates the local profile view and opens the appropriate dashboard.
 
 ```mermaid
 sequenceDiagram
-  participant D as Driver UI
-  participant C as AppContext
-  participant O as Overpass API
-  participant L as localStorage
-  D->>C: request location / update search center
-  C->>O: nearby charging_station query
-  O-->>C: OSM nodes, ways, relations and tags
-  C->>C: map station tags to charger cards
-  C-->>D: merge public results with seed/local chargers
-  D->>C: create booking with selected time, duration and payment method
-  C->>C: calculate displayed estimate and simulated wallet adjustment
-  C->>L: save booking and client state
-  C-->>D: show requested/confirmed booking
-  Note over C,L: There is no server-side reservation lock, real payment, or hardware session.
+  participant U as User
+  participant UI as Auth screen
+  participant N as Neon Auth
+  participant A as AppContext
+  U->>UI: Sign in or register
+  UI->>N: Submit credentials or Google sign-in
+  N-->>UI: Session or verification result
+  UI->>A: Set current profile
+  A->>N: Obtain session token
+  A->>A: Load application records
 ```
 
-## Host and franchise
+Profile edits and some preferences are cached in browser storage. Theme and recent searches also use browser storage. A full account profile persistence flow remains incomplete.
+
+## Charger discovery
+
+```mermaid
+sequenceDiagram
+  participant D as Driver
+  participant UI as Discovery view
+  participant S as Station API
+  participant O as Open Charge Map
+  participant M as Mapillary
+  D->>UI: Search or update location
+  UI->>S: Request nearby stations
+  S->>O: Fetch nearby listings
+  S->>S: Merge available CSV details
+  S-->>UI: Station results
+  UI->>M: Request nearby image when needed
+  UI-->>D: Map, list and station details
+```
+
+Public station data can lack price, power, connector or image information. Nearby street imagery may show the surrounding area. Public availability and pricing require operator confirmation.
+
+## Booking and charging
 
 ```mermaid
 flowchart LR
-  Host[Host opens listing wizard] --> Listing[Create charger listing in app state]
-  Listing --> Local[(localStorage)]
-  DriverReq[Driver booking request] --> Local
-  Local --> HostQueue[Host dashboard reads local request]
-  HostQueue --> Accept[Accept / decline in client state]
-  Accept --> Local
-  Applicant[Franchise applicant fills package and site form] --> Submit[Submit application]
-  Submit --> Local
-  Local --> Review[Supervisor screen reads local applications]
-  Review --> Quote[Update status or add quote]
-  Quote --> Local
+  Driver[Driver selects hub charger] --> Request[Booking request]
+  Request --> Queue[Queue API and Neon queue]
+  Queue --> Host[Hub operator]
+  Host --> Decision[Accept or decline]
+  Decision --> Queue
+  Queue --> Driver
+  Driver --> Session[Simulated charging session]
+  Session --> Receipt[Receipt and review]
+  Session --> Records[Shared records sync]
 ```
 
-## AI request
+The booking form calculates estimated energy and price. The queue is refreshed periodically. Session readings are simulated in the interface. Payment requests are reviewed manually. There is no connected payment gateway or charger hardware.
+
+## Hub operations
+
+```mermaid
+flowchart TD
+  Host[Hub dashboard] --> Listing[Listing wizard]
+  Listing --> Review[Supervisor listing review]
+  Review --> Status[Listing status]
+  Host --> Queue[Booking requests]
+  Host --> Calendar[Booking calendar]
+  Host --> Analytics[Hub analytics]
+  Analytics --> Report[Printable report]
+  Report --> PDF[Browser Save as PDF]
+```
+
+Hub analytics filter bookings by the hub's charger IDs. Charts show booking status and busiest hours. The charger table summarizes sessions, estimated energy, earnings, duration and utilization. Utilization uses booked hours against a weekly capacity estimate.
+
+## Supervisor operations
+
+The supervisor dashboard provides charger inspection, listing approval, hub details, franchise review, payment review and dispute views. Selecting a hub shows its chargers and a report button. Reports use the bookings loaded in the dashboard. Network wide completeness depends on shared record synchronization.
+
+## Additional services
+
+```mermaid
+flowchart LR
+  UI[Driver or host UI] --> Forms[Service forms]
+  Forms --> State[AppContext]
+  State --> Battery[Battery delivery requests]
+  State --> V2V[V2V requests]
+  State --> Franchise[Franchise applications]
+  State --> Chat[Booking messages]
+  State --> Payments[Manual payment requests]
+  State --> Sync[Shared records API]
+  Sync --> DB[(Neon Postgres)]
+```
+
+Journey prediction supports multiple stops, reordering and share links. Subscription selection is associated with manual payment review. Battery delivery estimates depend on the selected hub and distance. V2V and delivery flows are application simulations without external dispatch integration.
+
+## AI assistant
 
 ```mermaid
 sequenceDiagram
   participant UI as Assistant drawer
-  participant API as Vercel /api/ai
+  participant API as AI function
   participant G as Gemini
   participant Q as Groq
-  UI->>API: POST prompt and current UI context
-  API->>API: validate method, request size, prompt, basic IP rate limit
-  API->>G: generateContent (server-only GEMINI_API_KEY)
-  alt Gemini responds
-    G-->>API: answer
-  else Gemini error or quota exhausted
-    API->>Q: chat completion (server-only GROQ_API_KEY)
-    Q-->>API: fallback answer
+  UI->>API: Send prompt and context
+  API->>G: Request response
+  alt Primary fails
+    API->>Q: Request fallback response
+    Q-->>API: Response
+  else Primary succeeds
+    G-->>API: Response
   end
-  API-->>UI: answer or service error
+  API-->>UI: Display answer
 ```
 
-## Current boundaries
+## Persistence and deployment
 
-- Neon Auth handles the Google identity flow, but local/demo auth code and browser-stored user state remain in the app.
-- Neon Postgres connection string is configured for future server routes; current app data does not query it.
-- In-memory API throttling is per function instance, not globally shared. Authentication and a shared limiter are still needed for robust AI endpoint protection.
-- Booking, payment, franchise review, messaging, V2V, and session telemetry are prototype workflows stored in the browser.
+The shared records API stores collections in the `evio_records` table. The booking queue uses `evio_queue`. An older API stores per-user snapshots in `evio_user_state`. Existing snapshots are not automatically migrated to shared records. The browser also retains some cached data and preferences.
+
+Vercel serves the built Vite interface and functions in `api/`. The README lists the environment variables. Set the public site origin for social previews and redeploy when build-time values change.
+
+## Known limits
+
+Shared records and cross-account updates require end-to-end validation. Analytics and reports use available booking estimates and simulated session readings. Hardware metering, real payments and live dispatch remain future integrations. The report opens a print dialog for PDF export.

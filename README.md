@@ -1,79 +1,117 @@
-# EVIO — EV Charging Network
+# EVIO
 
-EVIO is a React + TypeScript web app prototype for discovering EV chargers, booking charging time, managing host listings, and exploring additional energy services. The interface uses Vite, Tailwind CSS, Leaflet, and OpenStreetMap.
+EVIO is a web application for discovering EV charging stations, planning journeys, requesting charging slots and managing charging hubs. It includes driver, hub operator and supervisor dashboards.
 
 ## Features
 
-### Driver discovery
-- Map and list views, location lookup, radius selection, and station filters.
-- Nearby public stations fetched from OpenStreetMap through Overpass (no API key or billing). Coverage and response time depend on community data and public service availability.
-- Seed/demo charger data is also shown, so not every pin is a real public station.
+### Driver experience
 
-### Booking and charging session prototype
-- Charger detail, connector compatibility display, time/duration selection, estimated energy and price.
-- Booking requests and host accept/decline controls.
-- Active charging session screen with simulated energy, battery percentage, and cost updates.
-- Wallet, payment methods, receipts, and session completion are simulations. No real payment gateway or charger hardware is connected.
-- App data is stored in browser localStorage; it is not synchronized across accounts/devices and can be cleared by the user.
+- Find nearby public charging stations on a map or in a list. Search by location, adjust the radius and filter by connector and power.
+- View station details, photos, pricing and connector information when available. Public station details come from Open Charge Map and the included station CSV. Nearby Mapillary imagery can provide street context.
+- Save chargers and revisit recent searches.
+- Request a charging slot at an EVIO hub, track booking status, and view the queue and estimated wait.
+- Start and finish simulated charging sessions, view receipts and submit charger ratings and reviews.
+- Plan journeys with multiple stops and reorder stops. Share trip plans through a link.
+- Request battery delivery or a vehicle to vehicle energy transfer through the respective forms.
+- Use the AI assistant for charging and journey questions.
+- Edit the profile and profile picture, change language and switch between light and dark themes.
 
-### Host dashboard
-- Charger listing wizard, host dashboard, booking queue, status controls, and sample operational metrics.
-- Listing and booking state currently lives in localStorage; there is no shared database persistence yet.
+### Hub operators
 
-### Franchise program
-- Package selection, site location pin, application submission, supervisor status/quotation controls.
-- Applications and review state are local prototype data, not submitted to a backend service.
+- Create charger listings with photos, location, connector types, power, rates and opening hours.
+- Review listing approval status, pause listings and manage chargers.
+- Accept or decline booking requests and view a booking calendar.
+- View hub analytics for energy and earnings estimates, booking status, busiest hours, average duration and charger utilization.
+- Open the formatted hub report and use the print dialog to save it as a PDF.
 
-### Other prototype areas
-- Battery delivery, V2V requests, messaging, disputes, admin/supervisor views, heatmap, trip prediction, and AI assistant UI.
-- Most are client-side simulations; no live dispatch, payment, messaging transport, vehicle telemetry, or external operational system is connected.
+### Supervisors
 
-### AI assistant
-- Browser calls the Vercel `/api/ai` endpoint. The endpoint tries Gemini first and Groq as fallback.
-- Set server-only `GEMINI_API_KEY` and `GROQ_API_KEY` in Vercel. Never prefix these with `VITE_`.
-- The endpoint applies a 10-request-per-minute per-process IP limit. Serverless instances do not share this in-memory counter; use a shared rate limiter and authenticated request verification before public production launch.
+- Review charger listings and safety documents, approve or reject listings, and inspect individual chargers.
+- Browse hub operators and open a selected hub's details.
+- Review franchise applications and prepare quotations.
+- Review manual payment requests and disputes.
+- View booking status and network summary estimates from the records loaded in the dashboard.
+- Open the selected hub's report and save it as a PDF through the browser print dialog.
 
-### Authentication status
-- Neon Auth Google OAuth is configured through `VITE_NEON_AUTH_URL` and a Google button is present.
-- The prototype still has local/demo account code and profile/session state in localStorage. This is not a production-ready identity/data authorization model. Do not use demo credentials or rely on client-side roles to protect real data.
+### Additional workflows
+
+- Priority subscriptions offer 1 month for ₹299, 3 months for ₹799 and 1 year for ₹3,299. Priority is intended to start after manual verification.
+- Manual payment requests cover wallet top-ups, subscriptions, bookings and battery delivery. A supervisor reviews them before approval.
+- Booking messages, notifications, battery delivery requests and V2V requests are represented in the application.
+- Social previews use Open Graph metadata and the EVIO share banner. Preview availability depends on the deployed image URL and the receiving app's cache.
+
+## Technology stack
+
+| Area | Technology |
+| --- | --- |
+| Interface | React 18, TypeScript, Tailwind CSS, Lucide |
+| Build | Vite |
+| Maps | Leaflet, OpenStreetMap tiles, Open Charge Map, station CSV, Mapillary |
+| Identity | Neon Auth with email and Google sign-in |
+| Data | Neon Postgres, Neon serverless driver |
+| API | Vercel functions in `api/` |
+| Assistant | Gemini 2.5 Flash Lite with Groq Llama 3.1 8B Instant fallback |
+| Reports | Printable HTML and browser PDF export |
 
 ## Run locally
+
+Install Node.js and run the following commands from the project folder.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env` and fill values. For Vercel import, `.env.vercel` currently lists `GEMINI_API_KEY`, `GROQ_API_KEY`, `VITE_NEON_AUTH_URL`, and `DATABASE_URL`. Keep that file private and out of Git. `DATABASE_URL` is not currently used by application code; database operations need server API routes and authorization before it should be used.
+Open the local URL printed by Vite. The Vite development server serves the interface. Vercel functions require a compatible local function runtime or a Vercel deployment.
 
-Build and preview:
+Build the production interface with the following commands.
 
 ```bash
 npm run build
 npm run preview
 ```
 
+## Environment variables
+
+Configure these in the local environment file and in Vercel Project Settings for the relevant deployment environments.
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_NEON_AUTH_URL` | Neon Auth endpoint used by the browser |
+| `DATABASE_URL` | Neon Postgres connection string |
+| `NEON_AUTH_JWKS_URL` | Neon Auth token verification endpoint used by server functions |
+| `EVIO_ADMIN_USER_IDS` | Comma separated Neon Auth user IDs used by the shared records API |
+| `VITE_SITE_URL` | Public origin of the deployed website for social previews |
+| `OCM_API_KEY` | Open Charge Map lookup |
+| `MAPILLARY_ACCESS_TOKEN` | Nearby street imagery lookup |
+| `GEMINI_API_KEY` | Primary AI provider |
+| `GROQ_API_KEY` | AI fallback provider |
+
+Values beginning with `VITE_` are included in the browser build. Keep connection strings and provider credentials in server environment variables. Never commit populated environment files.
+
 ## Deploy to Vercel
 
-Import the Git repository in Vercel. Use `npm run build`; Vite outputs static assets to `dist`. Vercel detects functions in `api/`. Configure the environment variables listed above for each deployment environment, then redeploy. Add the deployed origin to Neon Auth trusted domains and set Google OAuth origins/callback URLs to the exact values shown by Neon and Google.
+1. Import the repository as a Vercel project.
+2. Use the Vite preset and `npm run build` as the build command. The output directory is `dist`.
+3. Add the environment variables above and deploy.
+4. Set `VITE_SITE_URL` to the public HTTPS origin and redeploy after changing it. The share metadata points to `/evio-share.svg`.
+5. Configure the deployed origin and Google callback in Neon Auth and Google Cloud using the values shown by the providers.
 
-## Security and production readiness
+## Data and operational limits
 
-- Keep `.env`, `.env.vercel`, database config notes, and provider keys out of Git. Rotate any credentials previously committed or shared.
-- AI provider keys are server-only. Add a durable shared rate limiter (for example Redis/Upstash) and require a verified Neon Auth JWT/session on `/api/ai` before opening the endpoint to the public.
-- Replace local/demo email-password authentication and role selection with server-verified Neon Auth identities and server-enforced authorization.
-- Move chargers, bookings, wallet ledger, franchise applications, and user profiles to Postgres through authenticated server routes. Never trust client-supplied prices, balances, user IDs, or roles.
-- Add a payment provider, webhook verification, booking conflict checks/transactions, and charger hardware integration before accepting real bookings or payments.
+Neon Auth manages identities. The app uses Neon API routes for queue records and shared records. The shared records route currently uses an `evio_records` table with JSON records grouped by collection. Older per-user records may remain in `evio_user_state` and have not been automatically migrated.
 
-## Tech stack
+The browser still retains preferences, recent searches, cached profiles and some application data. Shared record synchronization and cross-account workflows need further validation. The admin dashboard only sees data returned to its session.
 
-React 18, TypeScript, Vite, Tailwind CSS, Leaflet, Neon Auth client, Vercel serverless functions, Gemini, Groq, OpenStreetMap/Overpass, Open Charge Map, and Mapillary.
+Charging sessions, energy readings, utilization and earnings are estimates or simulations. No charger hardware or payment gateway is connected. Manual payment approval is a review workflow. PDF reports use the records available to the dashboard and the browser print dialog. Public station availability, prices and images should be confirmed with the operator.
 
-### Public charging station search
+## Project structure
 
-Nearby public station specifications combine Open Charge Map results with the supplied `data/charging_stations.csv` dataset. Records within 80 metres are merged when names agree; CSV fills missing OCM connector, power, or pricing fields. The dataset is deployed with the `api/stations.ts` function using `vercel.json`; replace the file to publish a newer export. Set `OCM_API_KEY` locally and in Vercel. OCM data may be incomplete or stale, and public stations do not represent live EVIO reservations.
-
-When an OCM station has no photo, the details panel can show a Mapillary image located within 35 metres. Mapillary imagery is nearby street-level context and is not guaranteed to depict the charger. Set `MAPILLARY_ACCESS_TOKEN` locally and in Vercel as a server-only variable (do not use a `VITE_` prefix). The image links to its Mapillary page and displays attribution. Mapillary does not provide connector or power specifications.
-### Social link preview
-
-WhatsApp and other social apps can use the Open Graph tags in the built HTML and the banner at `public/evio-share.png`. Set `VITE_SITE_URL` in Vercel to your public origin, for example `https://your-project.vercel.app`, then redeploy. If unset, the build uses Vercel's production URL when available. Social apps may cache older previews.
+- `src/components/` contains dashboard, authentication, map and feature views.
+- `src/context/AppContext.tsx` coordinates application state and API calls.
+- `src/services/` contains browser integrations.
+- `src/types/` defines the data models.
+- `src/utils/hubReport.ts` formats printable reports.
+- `api/` contains Vercel functions.
+- `data/charging_stations.csv` supplies additional public station information.
+- `working-flow.md` describes the system and feature flows.
