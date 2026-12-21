@@ -20,12 +20,13 @@ export const AuthScreen: React.FC<{ initialMode?: 'signin' | 'signup'; onBack?: 
   const [notice, setNotice] = useState('');
 
   const enterApp = (user: any, role: 'driver' | 'hub' = 'driver') => {
+    const resolvedRole = user.email?.trim().toLowerCase() === 'kshitijpawar33@gmail.com' ? 'supervisor' : role;
     const profile: UserProfile = {
       id: user.id,
       name: user.name || user.email || 'EVIO user',
       email: user.email || '',
       phone: '',
-      role,
+      role: resolvedRole,
       avatar: user.image || '',
       isVerified: Boolean(user.emailVerified),
       walletBalance: 0,

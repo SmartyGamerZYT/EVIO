@@ -115,6 +115,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     neonAuthClient.getSession().then(({ data, error }) => {
       if (!active || error || !data?.user) return;
       const authUser = data.user;
+      const isOwnerAccount = authUser.email?.trim().toLowerCase() === 'kshitijpawar33@gmail.com';
       const pendingRole = localStorage.getItem('evio_pending_role');
       localStorage.removeItem('evio_pending_role');
       let savedProfile: UserProfile | null = null;
@@ -123,7 +124,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: authUser.id,
         name: authUser.name || authUser.email || 'EVIO Driver',
         email: authUser.email || '',
-        phone: savedProfile?.id === authUser.id ? savedProfile.phone : '', role: pendingRole === 'hub' ? 'hub' : savedProfile?.id === authUser.id ? savedProfile.role : 'driver',
+        phone: savedProfile?.id === authUser.id ? savedProfile.phone : '', role: isOwnerAccount ? 'supervisor' : pendingRole === 'hub' ? 'hub' : savedProfile?.id === authUser.id ? savedProfile.role : 'driver',
         avatar: authUser.image || (savedProfile?.id === authUser.id ? savedProfile.avatar : ''),
         isVerified: Boolean(authUser.emailVerified), walletBalance: savedProfile?.id === authUser.id ? savedProfile.walletBalance : 0,
         ...(savedProfile?.id === authUser.id ? { subscriptionTier: savedProfile.subscriptionTier, subscriptionExpiresAt: savedProfile.subscriptionExpiresAt, savedChargerIds: savedProfile.savedChargerIds } : {})
