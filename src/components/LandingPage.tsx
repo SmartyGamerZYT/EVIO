@@ -31,7 +31,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSignIn, onCreateAcco
       <section className="mx-auto grid min-h-[690px] max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-2 lg:px-10 lg:py-20">
         <div className="relative z-10">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#D8E6DE] bg-white px-4 py-2 text-sm font-medium text-[#58756A]"><span className="h-2 w-2 rounded-full bg-[#56A27E]" /> A simpler way to charge</div>
-          <h1 className="max-w-xl text-5xl font-semibold leading-[1.05] tracking-[-0.045em] text-[#21342E] sm:text-6xl lg:text-7xl">Your next charge, <span className="font-serif italic text-[#4A8B6C]">within reach.</span></h1>
+          <h1 className="max-w-xl text-5xl font-semibold leading-[1.05] tracking-[-0.045em] text-[#1C1917] sm:text-6xl lg:text-7xl">Your next charge, <span className="hero-accent font-serif italic text-[#6D8B24]">within reach.</span></h1>
           <p className="mt-7 max-w-lg text-lg leading-8 text-[#667B71]">Discover EV charging locations, plan a stop, or share your charger with the EVIO community.</p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <button onClick={onCreateAccount} className="rounded-xl border border-[#1C1917] bg-[#A3E635] px-6 py-4 text-base font-semibold text-[#1C1917] transition hover:brightness-95">Get started <ArrowRight className="ml-3 inline h-5 w-5" /></button>

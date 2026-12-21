@@ -108,11 +108,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     neonAuthClient.getSession().then(({ data, error }) => {
       if (!active || error || !data?.user) return;
       const authUser = data.user;
+      const pendingRole = localStorage.getItem('evio_pending_role');
+      localStorage.removeItem('evio_pending_role');
       const profile: UserProfile = {
         id: authUser.id,
         name: authUser.name || authUser.email || 'EVIO Driver',
         email: authUser.email || '',
-        phone: '', role: 'driver',
+        phone: '', role: pendingRole === 'hub' ? 'hub' : 'driver',
         avatar: authUser.image || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
         isVerified: Boolean(authUser.emailVerified), walletBalance: 100
       };
