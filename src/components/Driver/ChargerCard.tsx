@@ -36,7 +36,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
   const { currentUser, formatCurrency } = useApp();
 
   const userConnector = currentUser?.vehicle?.connector;
-  const isCompatible = userConnector ? charger.connectorTypes.includes(userConnector) : true;
+  const isCompatible = userConnector && charger.connectorTypes.length ? charger.connectorTypes.includes(userConnector) : true;
 
   return (
     <div 
@@ -92,7 +92,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
           {/* Power kW Pill */}
           <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md border border-[#BAE6FD] px-2.5 py-1 rounded-xl flex items-center gap-1 text-[#0284C7] font-mono font-bold text-xs shadow-xs">
             <Zap className="w-3.5 h-3.5 fill-[#0284C7]" />
-            <span>{charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Power n/a'}</span>
+            <span>{charger.powerKw > 0 ? `${charger.powerKw} kW` : '—'}</span>
           </div>
 
           {/* Bottom telemetry on card image */}
@@ -138,6 +138,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
 
         {/* Connectors */}
         <div className="flex flex-wrap items-center gap-1.5 mb-4">
+          {charger.connectorTypes.length === 0 && <span className="px-2 py-0.5 rounded-md bg-[#F1F5F9] border border-[#CBD5E1] font-mono text-[11px] text-[#64748B]">—</span>}
           {charger.connectorTypes.map(c => (
             <span 
               key={c} 
@@ -148,7 +149,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
           ))}
 
           {/* Compatibility badge */}
-          {userConnector && (
+          {userConnector && charger.connectorTypes.length > 0 && (
             isCompatible ? (
               <span className="px-2 py-0.5 rounded-md bg-[#DCFCE7] border border-[#86EFAC] text-[#16A34A] text-[10px] font-mono font-bold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
@@ -169,7 +170,7 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
         <div>
           <div className="flex items-baseline gap-1">
             <span className="font-mono text-xl font-bold text-[#0F172A] tracking-tight">
-              {charger.priceRate > 0 ? formatCurrency(charger.priceRate) : 'Price not listed'}
+              {charger.priceRate > 0 ? formatCurrency(charger.priceRate) : '—'}
             </span>
             <span className="text-xs text-[#64748B] font-mono">
               / {charger.pricingType === 'per-kwh' ? 'kWh' : 'hour'}

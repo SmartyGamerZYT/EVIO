@@ -154,7 +154,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
             <span style="background-color: ${color}; color: white;" class="px-1 py-0.2 rounded text-[9px] uppercase font-bold">
               ${badgeLabel}
             </span>
-            <span>${charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Power n/a'}</span>
+            <span>${charger.powerKw > 0 ? `${charger.powerKw} kW` : '—'}</span>
           </div>
           <div style="border-top-color: ${color};" 
                class="w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[6px] mx-auto"></div>
@@ -177,7 +177,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
               ${isPublic ? (charger.operatorBrand || 'PUBLIC FAST STATION') : 'EVIO COMMUNITY HUB'}
             </span>
             <span style="font-size: 10px; font-family: monospace; color: #64748B;">
-              ${charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Power n/a'}
+              ${charger.powerKw > 0 ? `${charger.powerKw} kW` : '—'}
             </span>
           </div>
 
@@ -191,7 +191,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({
           <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #E2E8F0; padding-top: 8px;">
             <div>
               <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: ${color};">
-                ${formatCurrency(charger.priceRate)}
+                ${charger.priceRate > 0 ? formatCurrency(charger.priceRate) : '—'}
               </span>
               <span style="font-size: 10px; color: #64748B;">/kWh</span>
             </div>

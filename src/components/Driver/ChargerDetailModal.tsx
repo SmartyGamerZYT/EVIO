@@ -44,7 +44,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const userConnector = currentUser?.vehicle?.connector || 'Type 2';
-  const isCompatible = charger.connectorTypes.includes(userConnector);
+  const isCompatible = charger.connectorTypes.length > 0 && charger.connectorTypes.includes(userConnector);
 
   const estimatedKwh = Math.min(
     currentUser?.vehicle?.batteryCapacity || 60,
@@ -142,7 +142,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-white font-mono text-[11px] border border-white/20">
-                  {charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Power not listed'} • {charger.connectorTypes.length ? charger.connectorTypes.join(' / ') : 'Connector not listed'}
+                  {charger.powerKw > 0 ? `${charger.powerKw} kW` : '—'} • {charger.connectorTypes.length ? charger.connectorTypes.join(' / ') : '—'}
                 </div>
               </div>
 
@@ -165,7 +165,9 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
 
             {/* Compatibility Alert */}
             <div>
-              {isCompatible ? (
+              {charger.connectorTypes.length === 0 ? (
+                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-xs text-[#475569]">Connector information is not available for this station.</div>
+              ) : isCompatible ? (
                 <div className="p-3.5 rounded-xl bg-[#DCFCE7] border border-[#86EFAC] flex items-center gap-3">
                   <CheckCircle2 className="w-5 h-5 text-[#16A34A] shrink-0" />
                   <div className="text-xs">
@@ -192,7 +194,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                 <span className="text-[10px] text-[#64748B] uppercase font-mono font-bold block">Peak Output</span>
-                <span className="font-mono text-base font-bold text-[#0284C7]">{charger.powerKw > 0 ? `${charger.powerKw} kW` : 'Not listed'}</span>
+                <span className="font-mono text-base font-bold text-[#0284C7]">{charger.powerKw > 0 ? `${charger.powerKw} kW` : '—'}</span>
               </div>
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                 <span className="text-[10px] text-[#64748B] uppercase font-mono font-bold block">Cable Length</span>
@@ -246,7 +248,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
                   </h3>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="font-mono text-3xl font-extrabold text-[#7C3AED]">
-                      {charger.priceRate > 0 ? formatCurrency(charger.priceRate) : 'Not listed'}
+                      {charger.priceRate > 0 ? formatCurrency(charger.priceRate) : '—'}
                     </span>
                     <span className="text-xs text-[#64748B] font-mono">
                       per kWh at terminal

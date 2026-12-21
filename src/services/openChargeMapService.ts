@@ -28,10 +28,11 @@ export async function fetchOpenChargeMapStations(lat: number, lng: number, dista
       const operational = poi.StatusType?.IsOperational;
       const address = [addr.AddressLine1, addr.Town, addr.StateOrProvince].filter(Boolean).join(', ');
       const title = addr.Title || `${operator} charging station`;
+      const photos = (Array.isArray(poi.MediaItems) ? poi.MediaItems : []).map((item: any) => item?.MediaURL).filter((value: unknown): value is string => typeof value === 'string' && value.startsWith('https://')).slice(0, 4);
       return {
         id: `ocm-${poi.ID || index}`, hostId: `ocm-operator-${String(operator).toLowerCase().replace(/[^a-z0-9]/g, '')}`,
         hostName: String(operator), hostAvatar: '', hostRating: 0, hostReviewsCount: 0, title: String(title),
-        description: 'Station information from Open Charge Map. Confirm live availability, connector compatibility, and pricing with the operator.', photos: [],
+        description: 'Station information from Open Charge Map. Confirm live availability, connector compatibility, and pricing with the operator.', photos,
         approxAddress: address || 'Address not supplied', exactAddress: address || 'Address not supplied',
         lat: Number(addr.Latitude) || lat, lng: Number(addr.Longitude) || lng, powerKw: power, powerTier: tier, connectorTypes: connectors,
         cableLengthMeters: 0, simultaneousSlots: connections.length || 1, pricingType: 'per-kwh', priceRate: 0,
