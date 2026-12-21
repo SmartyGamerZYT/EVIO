@@ -68,3 +68,7 @@ Import the Git repository in Vercel. Use `npm run build`; Vite outputs static as
 ## Tech stack
 
 React 18, TypeScript, Vite, Tailwind CSS, Leaflet, Neon Auth client, Vercel serverless functions, Gemini, Groq, and OpenStreetMap/Overpass.
+
+### Public charging station search
+
+Nearby public stations are retrieved server-side through Open Charge Map. Set `OCM_API_KEY` locally and in Vercel. Register a free app key at Open Charge Map under My Profile → My Apps. Requests are cached at Vercel for five minutes. OCM is a community service with fair-use limits and no uptime guarantee; data can be incomplete or stale. Public station cards are for discovery/walk-in information and do not represent live EVIO reservations.

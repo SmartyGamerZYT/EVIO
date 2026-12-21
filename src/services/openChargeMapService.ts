@@ -1,49 +1,46 @@
 import { ChargerListing, ConnectorType, PowerTier } from '../types';
 
-const OVERPASS_ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+function connectorType(title: string): ConnectorType | null {
+  const value = title.toLowerCase();
+  if (value.includes('ccs') || value.includes('combo')) return 'CCS-2';
+  if (value.includes('type 2') || value.includes('mennekes')) return 'Type 2';
+  if (value.includes('chademo')) return 'CHAdeMO';
+  if (value.includes('gb/t') || value.includes('gbt')) return 'GB/T';
+  if (value.includes('type 1') || value.includes('j1772')) return 'Type 1';
+  return null;
+}
 
 export async function fetchOpenChargeMapStations(lat: number, lng: number, distanceKm = 40): Promise<ChargerListing[]> {
-  const radius = Math.min(Math.max(distanceKm, 1), 50) * 1000;
-  const query = `[out:json][timeout:20];(node[\"amenity\"=\"charging_station\"](around:${radius},${lat},${lng});way[\"amenity\"=\"charging_station\"](around:${radius},${lat},${lng});relation[\"amenity\"=\"charging_station\"](around:${radius},${lat},${lng}););out center tags;`;
-  let data: any;
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: `data=${encodeURIComponent(query)}` });
-      if (response.ok) { data = await response.json(); break; }
-      console.warn('Overpass endpoint returned status:', response.status);
-    } catch (error) { console.warn('Overpass endpoint unavailable:', error); }
-  }
-  if (!Array.isArray(data?.elements)) return [];
-  const stations: ChargerListing[] = data.elements.map((element: any): ChargerListing | null => {
-    const tags = element.tags || {};
-    const latitude = Number(element.lat ?? element.center?.lat);
-    const longitude = Number(element.lon ?? element.center?.lon);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-    const rawConnectors = Object.entries(tags).filter(([key]) => key.toLowerCase().includes('socket:') || key.toLowerCase().includes('output:')).map(([, value]) => String(value).toLowerCase()).join(' ');
-    const connectors: ConnectorType[] = [];
-    if (/ccs|combo/.test(rawConnectors)) connectors.push('CCS-2');
-    if (/type ?2|mennekes/.test(rawConnectors)) connectors.push('Type 2');
-    if (/chademo/.test(rawConnectors)) connectors.push('CHAdeMO');
-    if (/gb.?t/.test(rawConnectors)) connectors.push('GB/T');
-    if (/type ?1|j1772/.test(rawConnectors)) connectors.push('Type 1');
-    const uniqueConnectors = connectors.length ? Array.from(new Set(connectors)) : ['Type 2'] as ConnectorType[];
-    const power = Number(String(tags['充电功率'] || tags['charging_station:output'] || tags['socket:output'] || '').match(/[\d.]+/)?.[0]) || 22;
-    const operator = tags.operator || tags.brand || 'OpenStreetMap public station';
-    const name = tags.name || `${operator} charging station`;
-    const address = [tags['addr:street'], tags['addr:housenumber'], tags['addr:city']].filter(Boolean).join(' ');
-    const tier: PowerTier = power >= 50 ? 'rapid' : power >= 11 ? 'fast' : 'slow';
-    return {
-      id: `osm-${element.type}-${element.id}`, hostId: `operator-${String(operator).toLowerCase().replace(/[^a-z0-9]/g, '')}`, hostName: String(operator),
-      hostAvatar: 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?w=150', hostRating: 0, hostReviewsCount: 0,
-      title: String(name), description: 'Public charging station mapped by OpenStreetMap contributors. Verify access, live availability, and pricing with the operator.',
-      photos: ['https://images.unsplash.com/photo-1593941707882-a5bba14938c7?w=800'], approxAddress: address || 'Public EV charging station', exactAddress: address || 'Location from OpenStreetMap',
-      lat: latitude, lng: longitude, powerKw: power, powerTier: tier, connectorTypes: uniqueConnectors, cableLengthMeters: 5,
-      simultaneousSlots: Math.max(1, Number(tags.capacity) || 1), pricingType: 'per-kwh', priceRate: 0, safetyCertificateName: '', safetyCertificateVerified: false,
-      schedule: { is247: false, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], hours: tags.opening_hours || 'Check with operator' },
-      amenities: ['Public Access'], accessNotes: 'OpenStreetMap does not provide live availability or prices. Verify station access with the operator.',
-      bookingMode: 'instant', maxDurationHours: 2, status: 'available', listingStatus: 'live', createdAt: '2026-01-01', locationType: 'commercial',
-      isPublicStation: true, operatorBrand: String(operator), offersBatteryDelivery: false, batteryStockCount: 0
-    };
-  }).filter((station: ChargerListing | null): station is ChargerListing => station !== null);
-  return stations;
+  try {
+    const params = new URLSearchParams({ lat: String(lat), lng: String(lng), distanceKm: String(distanceKm) });
+    const response = await fetch(`/api/stations?${params}`);
+    if (!response.ok) throw new Error(`Station lookup failed (${response.status})`);
+    const { stations } = await response.json();
+    if (!Array.isArray(stations)) return [];
+    return stations.map((poi: any, index: number): ChargerListing | null => {
+      const addr = poi.AddressInfo || {};
+      const operator = poi.OperatorInfo?.Title || 'Public Charging Network';
+      const connections = Array.isArray(poi.Connections) ? poi.Connections : [];
+      const powers = connections.map((item: any) => Number(item.PowerKW) || 0).filter((power: number) => power > 0);
+      const power = powers.length ? Math.round(Math.max(...powers)) : 0;
+      const connectors = Array.from(new Set(connections.map((item: any) => connectorType(item.ConnectionType?.Title || '')).filter(Boolean))) as ConnectorType[];
+      const tier: PowerTier = power >= 50 ? 'rapid' : power >= 11 ? 'fast' : 'slow';
+      const operational = poi.StatusType?.IsOperational;
+      const address = [addr.AddressLine1, addr.Town, addr.StateOrProvince].filter(Boolean).join(', ');
+      const title = addr.Title || `${operator} charging station`;
+      return {
+        id: `ocm-${poi.ID || index}`, hostId: `ocm-operator-${String(operator).toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+        hostName: String(operator), hostAvatar: '', hostRating: 0, hostReviewsCount: 0, title: String(title),
+        description: 'Station information from Open Charge Map. Confirm live availability, connector compatibility, and pricing with the operator.', photos: [],
+        approxAddress: address || 'Address not supplied', exactAddress: address || 'Address not supplied',
+        lat: Number(addr.Latitude) || lat, lng: Number(addr.Longitude) || lng, powerKw: power, powerTier: tier, connectorTypes: connectors,
+        cableLengthMeters: 0, simultaneousSlots: connections.length || 1, pricingType: 'per-kwh', priceRate: 0,
+        safetyCertificateName: '', safetyCertificateVerified: false,
+        schedule: { is247: false, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], hours: addr.AccessComments || 'Check with operator' },
+        amenities: [], accessNotes: 'Public station listing. Pricing and live availability are not confirmed by this app.', bookingMode: 'approval', maxDurationHours: 2,
+        status: operational === false ? 'offline' : 'available', listingStatus: 'live', createdAt: new Date().toISOString().slice(0, 10),
+        locationType: 'commercial', isPublicStation: true, operatorBrand: String(operator), offersBatteryDelivery: false, batteryStockCount: 0
+      };
+    }).filter((station: ChargerListing | null): station is ChargerListing => station !== null);
+  } catch (error) { console.warn('Open Charge Map lookup failed:', error); return []; }
 }
