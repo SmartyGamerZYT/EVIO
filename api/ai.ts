@@ -14,15 +14,20 @@ function getText(value: unknown, maxLength: number): string {
 async function gemini(prompt: string, context: string): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('Gemini is not configured.');
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system_instruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents: [{ role: 'user', parts: [{ text: `${context ? `Network context: ${context}\n\n` : ''}${prompt}` }] }], generationConfig: { maxOutputTokens: 700, temperature: 0.2 } })
-  });
-  if (!response.ok) throw new Error(`Gemini returned ${response.status}`);
-  const data = await response.json();
-  const answer = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || '').join('').trim();
-  if (!answer) throw new Error('Gemini returned no answer.');
-  return answer;
+  const models = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite-preview'];
+  let lastError = 'Gemini failed.';
+  for (const model of models) {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system_instruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents: [{ role: 'user', parts: [{ text: `${context ? `Network context: ${context}\n\n` : ''}${prompt}` }] }], generationConfig: { maxOutputTokens: 700, temperature: 0.2 } })
+    });
+    if (!response.ok) { lastError = `Gemini ${model} returned ${response.status}`; continue; }
+    const data = await response.json();
+    const answer = data.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || '').join('').trim();
+    if (answer) return answer;
+    lastError = `Gemini ${model} returned no answer.`;
+  }
+  throw new Error(lastError);
 }
 
 async function groq(prompt: string, context: string): Promise<string> {
@@ -30,7 +35,7 @@ async function groq(prompt: string, context: string): Promise<string> {
   if (!key) throw new Error('Groq fallback is not configured.');
   const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${context ? `Network context: ${context}\n\n` : ''}${prompt}` }], max_tokens: 700, temperature: 0.2 })
+    body: JSON.stringify({ model: 'qwen/qwen3.8-27b', messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: `${context ? `Network context: ${context}\n\n` : ''}${prompt}` }], max_tokens: 700, temperature: 0.2 })
   });
   if (!response.ok) throw new Error(`Groq returned ${response.status}`);
   const data = await response.json();

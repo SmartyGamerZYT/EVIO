@@ -22,7 +22,11 @@ import { InfoPage } from './components/InfoPages';
 const MainApp: React.FC = () => {
   const { currentUser, role } = useApp();
   const infoPage = new URLSearchParams(window.location.search).get('page');
-  const [authMode, setAuthMode] = useState<'landing' | 'signin' | 'signup'>('landing');
+  const isStandaloneApp =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as any).standalone === true);
+  const [authMode, setAuthMode] = useState<'landing' | 'signin' | 'signup'>(isStandaloneApp ? 'signin' : 'landing');
 
   const [currentTab, setCurrentTab] = useState<'driver' | 'bookings' | 'host' | 'admin' | 'journey'>(() => new URLSearchParams(window.location.search).has('origin') ? 'journey' : 'driver');
   const [showListingWizard, setShowListingWizard] = useState(false);
@@ -50,10 +54,10 @@ const MainApp: React.FC = () => {
 
   if (infoPage === 'about' || infoPage === 'contact') return <InfoPage page={infoPage} />;
 
-  // If no user is logged in, show the AuthScreen
+  // If no user is logged in, show AuthScreen directly in installed app mode, or LandingPage on web
   if (!currentUser) {
-    if (authMode === 'landing') return <LandingPage onSignIn={() => setAuthMode('signin')} onCreateAccount={() => setAuthMode('signup')} />;
-    return <AuthScreen key={authMode} initialMode={authMode} onBack={() => setAuthMode('landing')} />;
+    if (!isStandaloneApp && authMode === 'landing') return <LandingPage onSignIn={() => setAuthMode('signin')} onCreateAccount={() => setAuthMode('signup')} />;
+    return <AuthScreen key={authMode} initialMode={authMode === 'landing' ? 'signin' : authMode} onBack={isStandaloneApp ? undefined : () => setAuthMode('landing')} />;
   }
 
   return (
