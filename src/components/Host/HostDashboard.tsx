@@ -34,8 +34,9 @@ import { CountUp } from '../Common/CountUp';
 import { downloadHubReport } from '../../utils/hubReport';
 
 function bookingCalendarDate(booking: Booking) {
-  const date = new Date(booking.queueCreatedAt || Date.now());
-  if (booking.startTime.startsWith('Tomorrow')) date.setDate(date.getDate() + 1);
+  const rawDate = booking.queueCreatedAt ? new Date(booking.queueCreatedAt) : new Date();
+  const date = Number.isNaN(rawDate.getTime()) ? new Date() : rawDate;
+  if ((booking.startTime || '').startsWith('Tomorrow')) date.setDate(date.getDate() + 1);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
@@ -103,7 +104,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
     return { charger, sessions: sessions.length, kwh: sessions.reduce((sum, b) => sum + (b.activeSession?.currentKwh || b.estimatedKwh || 0), 0), earnings: sessions.reduce((sum, b) => sum + Math.max(0, b.totalAmount - b.platformFee), 0), duration: sessions.length ? sessions.reduce((sum, b) => sum + b.durationHours, 0) / sessions.length : 0 };
   });
   const averageDuration = completedHostBookings.length ? completedHostBookings.reduce((sum, b) => sum + b.durationHours, 0) / completedHostBookings.length : 0;
-  const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, count: hostBookings.filter(b => { const match = b.startTime.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i); if (!match) return false; let value = Number(match[1]) % 12; if (match[3]?.toUpperCase() === 'PM') value += 12; return value === hour; }).length }));
+  const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, count: hostBookings.filter(b => { const match = (b.startTime || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i); if (!match) return false; let value = Number(match[1]) % 12; if (match[3]?.toUpperCase() === 'PM') value += 12; return value === hour; }).length }));
   const busiestHour = hourly.reduce((best, item) => item.count > best.count ? item : best, hourly[0]);
 
   // Dynamic daily telemetry aggregation
@@ -112,8 +113,10 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
 
   if (myChargers.length > 0) {
     activeOrDoneBookings.forEach(b => {
-      const d = new Date(b.startTime || b.createdAt);
+      const parsed = new Date(b.queueCreatedAt || b.startTime || b.createdAt || '');
+      const d = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
       const dayIdx = (d.getDay() + 6) % 7;
+      if (!chartDataWeekly[dayIdx]) return;
       const kwh = b.activeSession?.currentKwh || b.estimatedKwh || 0;
       const earn = b.totalAmount - b.platformFee;
       chartDataWeekly[dayIdx].kwh += Math.round(kwh * 10) / 10;

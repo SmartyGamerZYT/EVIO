@@ -48,6 +48,8 @@ export default async function handler(req: any, res: any) {
             WHERE owner_id = ${userId}
                OR (collection = 'chargers' AND COALESCE((record->>'listingStatus'), '') = 'live')
                OR (collection = 'v2vRequests' AND COALESCE((record->>'status'), '') = 'broadcasting')
+               OR (collection = 'bookings' AND (COALESCE((record->>'hostId'), '') = ${userId} OR COALESCE((record->>'driverId'), '') = ${userId}))
+               OR (collection = 'batteryDeliveries' AND (COALESCE((record->>'hubId'), '') = ${userId} OR COALESCE((record->>'driverId'), '') = ${userId}))
           `;
       return res.status(200).json({ rows });
     }

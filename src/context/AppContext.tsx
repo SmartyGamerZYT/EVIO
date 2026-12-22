@@ -392,7 +392,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return { ...d, isOnline: isAlive };
         });
 
-        localStorage.setItem('evio_online_drivers_pool', JSON.stringify(updated));
         return updated;
       });
     };
@@ -400,18 +399,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updatePresence();
     const interval = setInterval(updatePresence, 5000);
 
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'evio_online_drivers_pool' && e.newValue) {
-        try {
-          setOnlineDrivers(JSON.parse(e.newValue));
-        } catch {}
-      }
-    };
-    window.addEventListener('storage', handleStorage);
-
     return () => {
       clearInterval(interval);
-      window.removeEventListener('storage', handleStorage);
     };
   }, [currentUser, userCoords]);
 
