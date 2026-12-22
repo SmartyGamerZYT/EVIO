@@ -1,5 +1,28 @@
 import { neon } from '@neondatabase/serverless';
-import { isOwnerEmail, requireAuth } from './_auth';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+const OWNER_EMAIL = 'kshitijpawar33@gmail.com';
+
+function isOwnerEmail(email: string): boolean {
+  return email.trim().toLowerCase() === OWNER_EMAIL;
+}
+
+async function requireAuth(req: any): Promise<{ userId: string; email: string } | null> {
+  const header = req.headers.authorization;
+  const token = typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : '';
+  const url = process.env.NEON_AUTH_JWKS_URL;
+  if (!token || !url) return null;
+  try {
+    jwks ||= createRemoteJWKSet(new URL(url));
+    const { payload } = await jwtVerify(token, jwks);
+    if (typeof payload.sub !== 'string') return null;
+    return {
+      userId: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : '',
+    };
+  } catch { return null; }
+}
 
 const collections = ['chargers', 'bookings', 'disputes', 'batteryDeliveries', 'franchiseApplications', 'v2vRequests', 'chatMessages', 'onlineDrivers', 'paymentRequests'];
 const adminEditableCollections = new Set(['chargers', 'disputes', 'franchiseApplications', 'paymentRequests']);
