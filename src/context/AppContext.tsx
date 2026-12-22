@@ -544,7 +544,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ): ChargerListing => {
     const newCharger: ChargerListing = {
       ...newChargerData,
-      id: `NODE-${Date.now().toString().slice(-4)}`,
+      id: `NODE-${crypto.randomUUID()}`,
       createdAt: new Date().toISOString().split('T')[0],
       status: 'offline',
       listingStatus: 'pending',

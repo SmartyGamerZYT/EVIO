@@ -44,80 +44,20 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
   // Filter sessions specifically for this charger
   const stationBookings = bookings.filter(b => b.chargerId === charger.id);
   
-  // Synthesize realistic baseline history if fresh station
-  const baseSessions = stationBookings.length > 0 ? stationBookings : [
-    {
-      id: `SES-${charger.id.slice(-4)}-01`,
-      chargerId: charger.id,
-      chargerTitle: charger.title,
-      hostId: charger.hostId,
-      hostName: charger.hostName,
-      driverId: 'usr-driver-demo',
-      driverName: 'Sarah Jenkins',
-      driverVehicle: 'Tesla Model Y',
-      driverConnector: charger.connectorTypes[0],
-      startTime: 'Yesterday, 02:30 PM',
-      endTime: 'Yesterday, 04:00 PM',
-      durationHours: 1.5,
-      estimatedKwh: Number((charger.powerKw * 1.5 * 0.85).toFixed(1)),
-      totalAmount: Number((charger.powerKw * 1.5 * 0.85 * charger.priceRate * 1.1).toFixed(2)),
-      platformFee: Number((charger.powerKw * 1.5 * 0.85 * charger.priceRate * 0.1).toFixed(2)),
-      status: 'completed' as const,
-      paymentMethod: 'wallet' as const,
-      paymentStatus: 'paid' as const,
-      createdAt: 'Yesterday',
-    },
-    {
-      id: `SES-${charger.id.slice(-4)}-02`,
-      chargerId: charger.id,
-      chargerTitle: charger.title,
-      hostId: charger.hostId,
-      hostName: charger.hostName,
-      driverId: 'usr-multi-driver',
-      driverName: 'Alex Demo',
-      driverVehicle: 'Hyundai Ioniq 5',
-      driverConnector: charger.connectorTypes[0],
-      startTime: '2 days ago, 10:15 AM',
-      endTime: '2 days ago, 11:45 AM',
-      durationHours: 1.5,
-      estimatedKwh: Number((charger.powerKw * 1.5 * 0.75).toFixed(1)),
-      totalAmount: Number((charger.powerKw * 1.5 * 0.75 * charger.priceRate * 1.1).toFixed(2)),
-      platformFee: Number((charger.powerKw * 1.5 * 0.75 * charger.priceRate * 0.1).toFixed(2)),
-      status: 'completed' as const,
-      paymentMethod: 'upi' as const,
-      paymentStatus: 'paid' as const,
-      createdAt: '2 days ago',
-    }
-  ];
-
-  const totalKwh = baseSessions.reduce((acc, s) => acc + s.estimatedKwh, 0) + 140.0;
-  const totalRevenue = baseSessions.reduce((acc, s) => acc + (s.totalAmount - s.platformFee), 0) + 2450.0;
-
-  // Hourly curve scaled to charger max kW
-  const maxKw = charger.powerKw;
-  const graphPointsToday = [
-    { label: '06:00', kw: 0 },
-    { label: '08:00', kw: Number((maxKw * 0.45).toFixed(1)) },
-    { label: '10:00', kw: Number((maxKw * 0.85).toFixed(1)) },
-    { label: '12:00', kw: Number((maxKw * 0.98).toFixed(1)) },
-    { label: '14:00', kw: Number((maxKw * 0.72).toFixed(1)) },
-    { label: '16:00', kw: Number((maxKw * 0.90).toFixed(1)) },
-    { label: '18:00', kw: Number((maxKw * 0.65).toFixed(1)) },
-    { label: '20:00', kw: Number((maxKw * 0.30).toFixed(1)) },
-  ];
-
-  const graphPointsWeek = [
-    { label: 'Mon', kw: Number((maxKw * 0.7).toFixed(1)) },
-    { label: 'Tue', kw: Number((maxKw * 0.85).toFixed(1)) },
-    { label: 'Wed', kw: Number((maxKw * 0.65).toFixed(1)) },
-    { label: 'Thu', kw: Number((maxKw * 0.95).toFixed(1)) },
-    { label: 'Fri', kw: Number((maxKw * 1.0).toFixed(1)) },
-    { label: 'Sat', kw: Number((maxKw * 0.9).toFixed(1)) },
-    { label: 'Sun', kw: Number((maxKw * 0.5).toFixed(1)) },
-  ];
-
+  const baseSessions = stationBookings.filter(b => b.status === 'completed');
+  const totalKwh = baseSessions.reduce((sum, b) => sum + (b.activeSession?.currentKwh ?? b.estimatedKwh ?? 0), 0);
+  const totalRevenue = baseSessions.filter(b => b.paymentStatus === 'paid').reduce((sum, b) => sum + Math.max(0, b.totalAmount - b.platformFee), 0);
+  const maxKw = Math.max(1, charger.powerKw || 0);
+  const graphPointsToday = Array.from({ length: 24 }, (_, hour) => ({
+    label: String(hour).padStart(2, '0') + ':00',
+    kw: stationBookings.filter(b => b.activeSession && new Date(b.activeSession.startedAt).getHours() === hour).reduce((sum, b) => sum + (b.activeSession?.flowRateKw || 0), 0)
+  }));
+  const graphPointsWeek = Array.from({ length: 7 }, (_, day) => ({
+    label: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day],
+    kw: stationBookings.filter(b => b.activeSession && (new Date(b.activeSession.startedAt).getDay() + 6) % 7 === day).reduce((sum, b) => sum + (b.activeSession?.flowRateKw || 0), 0)
+  }));
   const currentPoints = timeframe === 'today' ? graphPointsToday : graphPointsWeek;
-  
+
   // Calculate SVG line & polygon points
   const svgWidth = 600;
   const svgHeight = 160;
@@ -216,7 +156,7 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
                 </h3>
               </div>
               <p className="text-xs text-[#64748B] font-mono mt-0.5">
-                Real-time kW output curve, Phase current (A) & Voltage across active charging sessions
+                Saved session readings. Hardware telemetry is not connected.
               </p>
             </div>
 
@@ -343,6 +283,7 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
+                {baseSessions.length === 0 && <tr><td colSpan={6} className="p-4 text-center">No completed sessions yet.</td></tr>}
                 {baseSessions.map(s => (
                   <tr key={s.id} className="hover:bg-[#F0F9FF] transition-colors">
                     <td className="py-2.5 px-3 font-bold text-[#0284C7]">{s.id}</td>
