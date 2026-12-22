@@ -289,3 +289,24 @@ html[data-theme="dark"] .evio-landing .landing-plan-card, html[data-theme="dark"
   .landing-float strong { font-size: 11px; }
   .landing-float small { display: none; }
 }
+/* Compact navigation for phone sized screens */
+.mobile-menu-trigger, .mobile-menu-overlay { display: none; }
+@media (max-width: 767px) {
+  .evio-dashboard-header { backdrop-filter: none !important; padding: 10px 14px !important; }
+  .evio-dashboard-header .header-content { flex-wrap: nowrap !important; }
+  .evio-dashboard-header .header-brand { width: auto !important; justify-content: flex-start !important; }
+  .evio-dashboard-header .header-actions { display: none !important; }
+  .evio-dashboard-header > div:last-child { border: 0; }
+  .evio-dashboard-header .mobile-menu-trigger { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border-subtle); border-radius: 12px; color: var(--ink-primary); }
+  .evio-dashboard-header > .md\:hidden { display: none !important; }
+  .mobile-menu-overlay { display: block; position: fixed; inset: 0; z-index: 100; background: #0007; }
+  .mobile-menu-panel { display: flex; flex-direction: column; width: min(82vw, 320px); height: 100%; overflow-y: auto; background: var(--surface-raised); color: var(--ink-primary); padding: 18px; box-shadow: 8px 0 35px #0003; }
+  .mobile-menu-heading { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 1px solid var(--border-subtle); }
+  .mobile-menu-links { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; }
+  .mobile-menu-links button, .mobile-menu-account > button { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 10px; text-align: left; font-size: 15px; font-weight: 600; }
+  .mobile-menu-links button:hover, .mobile-menu-account button:hover { background: var(--border-subtle); }
+  .mobile-menu-account { margin-top: auto; border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+  .driver-quick-services { display: none; }
+  .mobile-discovery-map { grid-row: 1; min-height: 45vh !important; }
+  .mobile-station-list { max-height: none !important; overflow: visible !important; }
+}

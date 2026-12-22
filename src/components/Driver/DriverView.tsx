@@ -146,7 +146,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
     <div className="space-y-5">
       
       {/* Quick SOS & Battery Services Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="driver-quick-services grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div 
           onClick={onOpenBatteryDelivery}
           className="bg-white border border-[#BAE6FD] hover:border-[#0284C7] p-3.5 rounded-xl shadow-xs flex items-center justify-between cursor-pointer transition-all group"
@@ -204,7 +204,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 min-h-[580px]">
           
           {/* Left Column: 4-Cols Scrollable Results List */}
-          <div className="lg:col-span-5 xl:col-span-4 space-y-4 max-h-[700px] overflow-y-auto pr-1">
+          <div className="mobile-station-list lg:col-span-5 xl:col-span-4 space-y-4 max-h-[700px] overflow-y-auto pr-1">
             {filteredChargers.length === 0 ? (
               <div className="bg-white border border-[#BAE6FD] rounded-card p-8 text-center text-xs text-[#64748B] space-y-3 font-mono shadow-sm">
                 <AlertCircle className="w-8 h-8 text-[#0284C7] mx-auto opacity-70" />
@@ -226,7 +226,7 @@ export const DriverView: React.FC<DriverViewProps> = ({
           </div>
 
           {/* Right Column: 8-Cols Live Leaflet Map */}
-          <div className="lg:col-span-7 xl:col-span-8 min-h-[500px] lg:min-h-full">
+          <div className="mobile-discovery-map lg:col-span-7 xl:col-span-8 min-h-[500px] lg:min-h-full">
             <LiveMap
               chargers={filteredChargers}
               selectedCharger={selectedCharger}

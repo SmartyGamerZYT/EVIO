@@ -18,6 +18,10 @@ import {
   Building2,
   Repeat,
   Radio,
+  Menu,
+  X,
+  UserRound,
+  Map,
   Navigation
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -60,6 +64,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   } = useApp();
 
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showMobileAccount, setShowMobileAccount] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showProfileEditor, setShowProfileEditor] = useState(false);
   const [profileName, setProfileName] = useState('');
@@ -75,6 +81,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         
         {/* Brand / Logo */}
         <div className="header-brand flex min-w-0 items-center gap-3">
+          <button type="button" className="mobile-menu-trigger" aria-label="Open menu" aria-expanded={showMobileMenu} onClick={() => setShowMobileMenu(true)}><Menu size={22} /></button>
           <div 
             onClick={() => setCurrentTab('driver')}
             className="flex items-center gap-2.5 cursor-pointer group"
@@ -348,6 +355,31 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       )}
 
+      {showMobileMenu && <div className="mobile-menu-overlay" onClick={() => setShowMobileMenu(false)}>
+        <aside className="mobile-menu-panel" role="dialog" aria-modal="true" aria-label="Navigation" onClick={event => event.stopPropagation()}>
+          <div className="mobile-menu-heading"><span className="flex items-center gap-2 font-bold"><img src="/icons/evio.svg" alt="" width="36" height="36" /> EVIO</span><button type="button" aria-label="Close menu" onClick={() => setShowMobileMenu(false)}><X size={22} /></button></div>
+          <nav className="mobile-menu-links" aria-label="App navigation">
+            {[
+              ...(role === 'driver' ? [
+                { label: 'Find chargers', icon: Map, action: () => setCurrentTab('driver') },
+                { label: 'Journey planner', icon: Navigation, action: () => setCurrentTab('journey') },
+                { label: 'My sessions', icon: Car, action: () => setCurrentTab('bookings') },
+                { label: 'Order battery swap', icon: Truck, action: onOpenBatteryDelivery },
+                { label: 'P2P charging', icon: Repeat, action: onOpenV2V },
+              ] : []),
+              ...(role === 'hub' ? [{ label: 'Hub dashboard', icon: LayoutDashboard, action: () => setCurrentTab('host') }] : []),
+              ...(role === 'supervisor' ? [{ label: 'Admin dashboard', icon: ShieldCheck, action: () => setCurrentTab('admin') }] : []),
+              ...(role !== 'supervisor' ? [{ label: 'Franchise', icon: Building2, action: onOpenFranchise }] : []),
+              { label: 'Chatbot', icon: Cpu, action: onOpenAI },
+              { label: 'Messages', icon: MessageSquare, action: onOpenChat },
+              { label: 'Wallet', icon: Wallet, action: onOpenWallet },
+            ].map(({ label, icon: Icon, action }) => <button key={label} type="button" onClick={() => { setShowMobileMenu(false); action(); }}><Icon size={20} /><span>{label}</span></button>)}
+          </nav>
+          {currentUser && <div className="mobile-menu-account"><button type="button" aria-expanded={showMobileAccount} onClick={() => setShowMobileAccount(!showMobileAccount)}><UserRound size={20} /> My account <ChevronDown size={16} /></button>
+            {showMobileAccount && <div className="space-y-2 px-3 pb-3 text-sm"><p className="break-all">{currentUser.email}</p><button type="button" onClick={() => { setProfileName(currentUser.name); setProfilePhone(currentUser.phone); setProfileAvatar(currentUser.avatar); setProfileSubscriptionTier(currentUser.subscriptionTier || 'none'); setShowMobileMenu(false); setShowProfileEditor(true); }}>Edit profile</button><button type="button" onClick={() => { setShowMobileMenu(false); logoutUser(); }}>Sign out</button></div>}
+          </div>}
+        </aside>
+      </div>}
       {/* Mobile nav */}
       <div className="md:hidden flex items-center justify-around mt-3 pt-2 border-t border-[#E2E8F0] text-xs font-mono">
         {role === 'driver' && (
