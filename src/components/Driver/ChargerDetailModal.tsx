@@ -22,6 +22,13 @@ import {
 } from 'lucide-react';
 import { ChargerListing } from '../../types';
 import { useApp } from '../../context/AppContext';
+import {
+  OccupiedSlot,
+  countOverlappingSlots,
+  formatSlotLabel,
+  toLocalDateInput,
+  toLocalTimeInput,
+} from '../../utils/slotUtils';
 
 interface ChargerDetailModalProps {
   charger: ChargerListing;
@@ -34,17 +41,99 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
   onClose,
   onBookingSuccess,
 }) => {
-  const { currentUser, formatCurrency, createBooking, topUpWallet } = useApp();
+  const { currentUser, bookings, formatCurrency, createBooking, fetchOccupiedSlots, topUpWallet } = useApp();
+
+  const defaultStart = React.useMemo(() => {
+    const d = new Date();
+    d.setMinutes(Math.ceil(d.getMinutes() / 30) * 30, 0, 0);
+    if (d.getTime() <= Date.now()) d.setMinutes(d.getMinutes() + 30);
+    return d;
+  }, []);
 
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
-  const [selectedDuration, setSelectedDuration] = useState<number>(1.5);
-  const [selectedSlotTime, setSelectedSlotTime] = useState<string>('Today, 02:00 PM - 03:00 PM');
+  const [selectedDuration, setSelectedDuration] = useState<number>(1.0);
+  const [slotDate, setSlotDate] = useState<string>(() => toLocalDateInput(defaultStart));
+  const [slotTime, setSlotTime] = useState<string>(() => toLocalTimeInput(defaultStart));
+  const [occupiedSlots, setOccupiedSlots] = useState<OccupiedSlot[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState<boolean>(false);
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'upi' | 'card'>('wallet');
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingComplete, setBookingComplete] = useState(false);
   const [bookingAutoConfirmed, setBookingAutoConfirmed] = useState(false);
+  const [confirmedSlotLabel, setConfirmedSlotLabel] = useState<string>('');
   const [nearbyPhoto, setNearbyPhoto] = useState<{ id: string; url: string; distanceMeters: number; creatorName: string } | null>(null);
+
+  useEffect(() => {
+    if (charger.isPublicStation) return;
+    let active = true;
+    setLoadingSlots(true);
+    fetchOccupiedSlots(charger.id)
+      .then(slots => { if (active) setOccupiedSlots(slots); })
+      .finally(() => { if (active) setLoadingSlots(false); });
+    return () => { active = false; };
+  }, [charger.id, charger.isPublicStation]);
+
+  const allOccupiedSlots = React.useMemo(() => {
+    const map = new Map<string, OccupiedSlot>();
+    for (const s of occupiedSlots) map.set(s.bookingId, s);
+    for (const b of bookings) {
+      if (b.chargerId === charger.id && ['requested', 'confirmed', 'active'].includes(b.status) && !map.has(b.id)) {
+        map.set(b.id, {
+          bookingId: b.id,
+          chargerId: b.chargerId,
+          status: b.status,
+          isMine: b.driverId === currentUser?.id,
+          startTime: b.startTime,
+          endTime: b.endTime,
+          durationHours: b.durationHours,
+          slotStartIso: b.slotStartIso,
+          slotEndIso: b.slotEndIso,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [occupiedSlots, bookings, charger.id, currentUser?.id]);
+
+  const selectedStartDate = React.useMemo(() => {
+    const parsed = new Date(`${slotDate}T${slotTime}:00`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }, [slotDate, slotTime]);
+
+  const selectedEndDate = React.useMemo(() => {
+    if (!selectedStartDate) return null;
+    return new Date(selectedStartDate.getTime() + selectedDuration * 3600 * 1000);
+  }, [selectedStartDate, selectedDuration]);
+
+  const formattedSlot = React.useMemo(() => {
+    if (!selectedStartDate || !selectedEndDate) return { startLabel: 'Select date & time', endLabel: '' };
+    return formatSlotLabel(selectedStartDate, selectedEndDate);
+  }, [selectedStartDate, selectedEndDate]);
+
+  const maxBays = Math.max(1, charger.simultaneousSlots || 1);
+  const overlappingSlots = React.useMemo(() => {
+    if (!selectedStartDate || !selectedEndDate) return [];
+    return countOverlappingSlots(selectedStartDate.getTime(), selectedEndDate.getTime(), allOccupiedSlots);
+  }, [selectedStartDate, selectedEndDate, allOccupiedSlots]);
+
+  const isSlotConflict = overlappingSlots.length >= maxBays;
+
+  const quickPresets = React.useMemo(() => {
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    const makePreset = (label: string, dateObj: Date, hhmm: string) => ({
+      label,
+      date: toLocalDateInput(dateObj),
+      time: hhmm,
+    });
+    return [
+      makePreset('Today, 02:00 PM', today, '14:00'),
+      makePreset('Today, 04:30 PM', today, '16:30'),
+      makePreset('Today, 07:00 PM', today, '19:00'),
+      makePreset('Tomorrow, 09:30 AM', tomorrow, '09:30'),
+    ];
+  }, []);
 
   useEffect(() => {
     if (!charger.isPublicStation || charger.photos.length || !Number.isFinite(charger.lat) || !Number.isFinite(charger.lng)) return;
@@ -71,30 +160,47 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
   const platformFee = Number((subtotal * 0.10).toFixed(2));
   const totalAmount = Number((subtotal + platformFee).toFixed(2));
 
-  const handleBook = () => {
+  const handleBook = async () => {
     setBookingError(null);
+    if (!selectedStartDate || !selectedEndDate) {
+      setBookingError('Please select a valid date and start time.');
+      return;
+    }
+
+    // Re-check latest occupied slots from database before submitting
     setIsSubmitting(true);
+    const latestSlots = await fetchOccupiedSlots(charger.id);
+    setOccupiedSlots(latestSlots);
+    const mergedMap = new Map<string, OccupiedSlot>();
+    for (const s of latestSlots) mergedMap.set(s.bookingId, s);
+    for (const s of allOccupiedSlots) if (!mergedMap.has(s.bookingId)) mergedMap.set(s.bookingId, s);
+    const conflicts = countOverlappingSlots(
+      selectedStartDate.getTime(),
+      selectedEndDate.getTime(),
+      Array.from(mergedMap.values())
+    );
+    if (conflicts.length >= maxBays) {
+      setIsSubmitting(false);
+      setBookingError('Someone has already booked this slot. Please choose another date or time.');
+      return;
+    }
 
-    const now = new Date();
-    const startTime = selectedSlotTime.includes('Now') 
-      ? 'Today, ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : selectedSlotTime;
-    
-    const end = new Date(now.getTime() + selectedDuration * 3600 * 1000);
-    const endTime = 'Today, ' + end.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
+    const { startLabel, endLabel } = formatSlotLabel(selectedStartDate, selectedEndDate);
     const result = createBooking(
       charger,
-      startTime,
-      endTime,
+      startLabel,
+      endLabel,
       selectedDuration,
       estimatedKwh,
-      paymentMethod
+      paymentMethod,
+      selectedStartDate.toISOString(),
+      selectedEndDate.toISOString()
     );
 
     setIsSubmitting(false);
 
     if (result.success) {
+      setConfirmedSlotLabel(startLabel);
       setBookingAutoConfirmed(result.booking?.status === 'confirmed');
       setBookingComplete(true);
     } else {
@@ -154,7 +260,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#625F56]">{bookingAutoConfirmed ? 'The host has auto-confirmed your selected time.' : 'The hub host needs to approve the selected time. You can follow its status in My Sessions.'}</p>
             <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-[#D7D1C5] bg-[#F8F6F0] p-4 text-left text-sm">
               <div className="flex justify-between gap-4"><span className="text-[#716E65]">Station</span><strong className="text-right text-[#1C1917]">{charger.title}</strong></div>
-              <div className="mt-2 flex justify-between gap-4"><span className="text-[#716E65]">Time</span><strong className="text-right text-[#1C1917]">{selectedSlotTime}</strong></div>
+              <div className="mt-2 flex justify-between gap-4"><span className="text-[#716E65]">Time</span><strong className="text-right text-[#1C1917]">{confirmedSlotLabel || formattedSlot.startLabel}</strong></div>
               <div className="mt-2 flex justify-between gap-4"><span className="text-[#716E65]">Estimate</span><strong className="text-[#1C1917]">{formatCurrency(totalAmount)}</strong></div>
             </div>
             <p className="mt-4 text-xs text-[#716E65]">Payment is a local demo simulation. No external payment was processed.</p>
@@ -345,32 +451,66 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
                   </div>
                 </div>
 
-                {/* Arrival Slot */}
-                <div className="space-y-2">
+                {/* Arrival Slot (Custom + Quick Presets) */}
+                <div className="space-y-3">
                   <label className="text-xs font-mono font-bold text-[#0F172A] flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-[#0284C7]" />
-                    <span>Select Scheduled Charging Slot</span>
+                    <span>Select Custom Charging Slot</span>
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {[
-                      'Today, 02:00 PM - 03:00 PM',
-                      'Today, 04:30 PM - 05:30 PM',
-                      'Today, 07:00 PM - 08:00 PM',
-                      'Tomorrow, 09:30 AM - 10:30 AM'
-                    ].map(slot => (
-                      <button
-                        key={slot}
-                        type="button"
-                        onClick={() => setSelectedSlotTime(slot)}
-                        className={`p-2.5 rounded-xl border text-xs text-left font-mono transition-all ${
-                          selectedSlotTime === slot 
-                            ? 'bg-white border-[#0284C7] text-[#0284C7] font-bold shadow-xs' 
-                            : 'bg-white/80 border-[#CBD5E1] text-[#64748B] hover:text-[#0F172A]'
-                        }`}
-                      >
-                        {slot}
-                      </button>
-                    ))}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block text-[10px] font-mono font-bold text-[#475569] uppercase">
+                      Date
+                      <input
+                        type="date"
+                        value={slotDate}
+                        min={toLocalDateInput(new Date())}
+                        onChange={e => { setSlotDate(e.target.value); setBookingError(null); }}
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs font-mono text-[#0F172A] outline-none focus:border-[#0284C7]"
+                      />
+                    </label>
+                    <label className="block text-[10px] font-mono font-bold text-[#475569] uppercase">
+                      Start Time
+                      <input
+                        type="time"
+                        value={slotTime}
+                        onChange={e => { setSlotTime(e.target.value); setBookingError(null); }}
+                        className="mt-1 w-full rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs font-mono text-[#0F172A] outline-none focus:border-[#0284C7]"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {quickPresets.map(preset => {
+                      const isActive = slotDate === preset.date && slotTime === preset.time;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => { setSlotDate(preset.date); setSlotTime(preset.time); setBookingError(null); }}
+                          className={`p-2 rounded-lg border text-[11px] text-left font-mono transition-all ${
+                            isActive
+                              ? 'bg-white border-[#0284C7] text-[#0284C7] font-bold shadow-xs'
+                              : 'bg-white/80 border-[#CBD5E1] text-[#64748B] hover:text-[#0F172A]'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className={`p-2.5 rounded-xl border text-xs font-mono flex items-center gap-2 ${
+                    isSlotConflict
+                      ? 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+                      : 'bg-[#F0FDF4] border-[#86EFAC] text-[#15803D]'
+                  }`}>
+                    {isSlotConflict ? <AlertTriangle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                    <span>
+                      {isSlotConflict
+                        ? `Someone has already booked this slot (${formattedSlot.startLabel}). Please choose another time.`
+                        : `Slot available: ${formattedSlot.startLabel}`}
+                    </span>
                   </div>
                 </div>
 
@@ -479,7 +619,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
                           onClick={() => topUpWallet(500)}
                           className="underline font-bold text-[#0F172A] ml-2"
                         >
-                          + Add ₹500
+                          Request ₹500 Top-up
                         </button>
                       )}
                     </div>
@@ -489,14 +629,43 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
               </div>
 
               {/* Action */}
-              <button
-                onClick={handleBook}
-                disabled={isSubmitting || charger.status === 'offline'}
-                className="w-full py-3.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-mono font-bold text-xs tracking-wider shadow-md shadow-[#0284C7]/25 active:scale-98 transition-all flex items-center justify-center gap-2"
-              >
-                <Zap className="w-4 h-4 fill-white" />
-                <span>REQUEST SLOT APPROVAL FROM HUB</span>
-              </button>
+              <div className="space-y-3">
+                <button
+                  onClick={handleBook}
+                  disabled={isSubmitting || charger.status === 'offline' || isSlotConflict}
+                  className="w-full py-3.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-mono font-bold text-xs tracking-wider shadow-md shadow-[#0284C7]/25 active:scale-98 transition-all flex items-center justify-center gap-2"
+                >
+                  <Zap className="w-4 h-4 fill-white" />
+                  <span>{isSlotConflict ? 'SLOT ALREADY BOOKED — PICK ANOTHER TIME' : isSubmitting ? 'CHECKING AVAILABILITY…' : 'REQUEST SLOT APPROVAL FROM HUB'}</span>
+                </button>
+
+                {/* Booked / Unavailable Slot Timings */}
+                <div className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#0F172A]">
+                    <span className="flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#D97706]" />
+                      Slot timings not available
+                    </span>
+                    <span className="text-[#64748B]">{allOccupiedSlots.length} booked</span>
+                  </div>
+                  {loadingSlots ? (
+                    <p className="text-[11px] text-[#64748B] font-mono">Checking booked slots…</p>
+                  ) : allOccupiedSlots.length === 0 ? (
+                    <p className="text-[11px] text-[#15803D] font-mono">No slots are booked yet. All timings are currently open.</p>
+                  ) : (
+                    <ul className="space-y-1.5 max-h-36 overflow-y-auto">
+                      {allOccupiedSlots.map(slot => (
+                        <li key={slot.bookingId} className="flex items-center justify-between gap-2 rounded-lg border border-[#FED7AA] bg-[#FFF7ED] px-2.5 py-1.5 text-[11px] font-mono">
+                          <span className="text-[#9A3412] font-semibold truncate">{slot.startTime || 'Scheduled slot'} ({slot.durationHours}h)</span>
+                          <span className="shrink-0 rounded bg-[#FFEDD5] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#C2410C]">
+                            {slot.isMine ? 'Your booking' : 'Booked by other'} · {slot.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
 
             </div>
           )}

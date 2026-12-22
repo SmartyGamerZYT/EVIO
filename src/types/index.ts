@@ -107,6 +107,8 @@ export interface Booking {
   driverConnector: ConnectorType;
   startTime: string;
   endTime: string;
+  slotStartIso?: string;
+  slotEndIso?: string;
   durationHours: number;
   estimatedKwh: number;
   totalAmount: number;

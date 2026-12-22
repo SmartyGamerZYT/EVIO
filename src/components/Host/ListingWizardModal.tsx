@@ -159,32 +159,30 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
     }
   };
 
-  const [powerKw, setPowerKw] = useState(22);
+  const [powerKw, setPowerKw] = useState(0);
   const [powerTier, setPowerTier] = useState<PowerTier>('fast');
-  const [selectedConnectors, setSelectedConnectors] = useState<ConnectorType[]>(['Type 2']);
-  const [cableLengthMeters, setCableLengthMeters] = useState(7.5);
+  const [selectedConnectors, setSelectedConnectors] = useState<ConnectorType[]>([]);
+  const [cableLengthMeters, setCableLengthMeters] = useState(0);
   const [simultaneousSlots, setSimultaneousSlots] = useState(1);
 
   const [pricingType, setPricingType] = useState<PricingType>('per-kwh');
-  const [priceRate, setPriceRate] = useState(18.00);
+  const [priceRate, setPriceRate] = useState(0);
 
-  const [is247, setIs247] = useState(true);
-  const [selectedDays, setSelectedDays] = useState(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
-  const [hoursString, setHoursString] = useState('Open 24/7');
-  const [maxDurationHours, setMaxDurationHours] = useState(4);
+  const [is247, setIs247] = useState(false);
+  const [selectedDays, setSelectedDays] = useState<string[]>([]);
+  const [hoursString, setHoursString] = useState('');
+  const [maxDurationHours, setMaxDurationHours] = useState(0);
 
-  const [accessNotes, setAccessNotes] = useState('Automatic gate with sensor. Security code 4829#. Parking in Bay A.');
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(['Covered Canopy', 'HD CCTV Security', 'High-Speed WiFi']);
+  const [accessNotes, setAccessNotes] = useState('');
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
 
-  const [bookingMode, setBookingMode] = useState<'instant' | 'approval'>('instant');
-  const [certificateName, setCertificateName] = useState('State_Certified_Earthing_Report.pdf');
+  const [bookingMode, setBookingMode] = useState<'instant' | 'approval'>('approval');
+  const [certificateName, setCertificateName] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const toggleConnector = (connector: ConnectorType) => {
     if (selectedConnectors.includes(connector)) {
-      if (selectedConnectors.length > 1) {
-        setSelectedConnectors(selectedConnectors.filter(c => c !== connector));
-      }
+      setSelectedConnectors(selectedConnectors.filter(c => c !== connector));
     } else {
       setSelectedConnectors([...selectedConnectors, connector]);
     }
@@ -211,8 +209,20 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
   };
 
   const handleSubmit = () => {
-    if (!title || !exactAddress) {
+    if (!title.trim() || !exactAddress.trim()) {
       alert('Please fill out the station title and exact address.');
+      return;
+    }
+    if (selectedConnectors.length === 0) {
+      alert('Please select at least one connector type.');
+      return;
+    }
+    if (powerKw <= 0) {
+      alert('Please enter the charger power output (kW).');
+      return;
+    }
+    if (priceRate <= 0) {
+      alert('Please enter the charging rate.');
       return;
     }
 
@@ -220,14 +230,14 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
       hostId: currentUser?.id || 'host-hub-operator',
       hostName: currentUser?.name || 'Hub Operator',
       hostEmail: currentUser?.email,
-      hostAvatar: currentUser?.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+      hostAvatar: currentUser?.avatar || '',
       hostRating: 5.0,
       hostReviewsCount: 0,
-      title,
-      description: description || 'Private verified Level 2 charging station with circuit breaker protection.',
+      title: title.trim(),
+      description: description.trim(),
       photos,
-      approxAddress: approxAddress || `${exactAddress.split(',')[0]} (approx. 200m radius)`,
-      exactAddress,
+      approxAddress: approxAddress.trim() || `${exactAddress.split(',')[0]} (approx. 200m radius)`,
+      exactAddress: exactAddress.trim(),
       lat,
       lng,
       powerKw,

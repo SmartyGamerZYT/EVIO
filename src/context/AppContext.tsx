@@ -54,8 +54,11 @@ interface AppContextType {
     endTime: string,
     durationHours: number,
     estimatedKwh: number,
-    paymentMethod: 'wallet' | 'upi' | 'card'
+    paymentMethod: 'wallet' | 'upi' | 'card',
+    slotStartIso?: string,
+    slotEndIso?: string
   ) => { success: boolean; error?: string; booking?: Booking };
+  fetchOccupiedSlots: (chargerId: string) => Promise<Array<{ bookingId: string; chargerId: string; status: string; isMine?: boolean; startTime: string; endTime: string; durationHours: number; slotStartIso?: string; slotEndIso?: string }>>;
   acceptBookingRequest: (bookingId: string) => void;
   declineBookingRequest: (bookingId: string) => void;
   startChargingSession: (bookingId: string) => void;
@@ -701,13 +704,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
   };
 
+  const fetchOccupiedSlots = async (chargerId: string) => {
+    const token = await getCloudToken();
+    if (!token) return [];
+    try {
+      const response = await fetch(`/api/queue?chargerId=${encodeURIComponent(chargerId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return [];
+      const data = await response.json();
+      if (!Array.isArray(data?.slots)) return [];
+      return data.slots.map((s: any) => ({
+        bookingId: String(s.booking_id),
+        chargerId: String(s.charger_id),
+        status: String(s.status),
+        isMine: Boolean(s.is_mine),
+        startTime: String(s.start_time || ''),
+        endTime: String(s.end_time || ''),
+        durationHours: Number(s.duration_hours) || 1,
+        slotStartIso: s.slot_start_iso ? String(s.slot_start_iso) : undefined,
+        slotEndIso: s.slot_end_iso ? String(s.slot_end_iso) : undefined,
+      }));
+    } catch {
+      return [];
+    }
+  };
+
   const createBooking = (
     charger: ChargerListing,
     startTime: string,
     endTime: string,
     durationHours: number,
     estimatedKwh: number,
-    paymentMethod: 'wallet' | 'upi' | 'card'
+    paymentMethod: 'wallet' | 'upi' | 'card',
+    slotStartIso?: string,
+    slotEndIso?: string
   ) => {
     if (!currentUser) {
       return { success: false, error: 'Authentication required. Please sign in.' };
@@ -721,7 +752,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (paymentMethod === 'wallet' && currentUser.walletBalance < totalAmount) {
       return { success: false, error: `Insufficient wallet balance. Required: ${formatCurrency(totalAmount)}. Current balance: ${formatCurrency(currentUser.walletBalance)}.` };
     }
-
 
     // Check if the hub host has auto-accept enabled
     const hostUser = registeredAccounts.find(
@@ -742,6 +772,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       driverConnector: currentUser.vehicle?.connector || 'Type 2',
       startTime,
       endTime,
+      slotStartIso,
+      slotEndIso,
       durationHours,
       estimatedKwh,
       totalAmount,
@@ -756,9 +788,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setBookings(prev => [newBooking, ...prev]);
     void (async () => {
-      await updateSharedQueue('POST', { bookingId: newBooking.id, chargerId: charger.id, hostId: charger.hostId, priority: newBooking.priorityMember, details: newBooking });
+      await updateSharedQueue('POST', {
+        bookingId: newBooking.id,
+        chargerId: charger.id,
+        hostId: charger.hostId,
+        priority: newBooking.priorityMember,
+        details: { ...newBooking, simultaneousSlots: charger.simultaneousSlots || 1 },
+      });
       if (initialStatus === 'confirmed') await updateSharedQueue('PATCH', { bookingId: newBooking.id, status: 'confirmed' });
-    })().catch(() => undefined);
+    })().catch(err => {
+      console.warn('Booking queue sync warning:', err);
+    });
     submitManualPayment('booking', totalAmount, newBooking.id);
 
     setNotifications(prev => [
@@ -1229,6 +1269,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleAutoAcceptBookings,
         bookings,
         createBooking,
+        fetchOccupiedSlots,
         acceptBookingRequest,
         declineBookingRequest,
         startChargingSession,
