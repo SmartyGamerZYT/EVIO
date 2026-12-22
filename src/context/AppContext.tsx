@@ -104,33 +104,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return [];
   });
 
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    const saved = localStorage.getItem('evio_current_user');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
   React.useEffect(() => {
     let active = true;
     if (!neonAuthClient) return;
-    neonAuthClient.getSession().then(({ data, error }) => {
-      if (!active || error || !data?.user) return;
-      const authUser = data.user;
-      const isOwnerAccount = authUser.email?.trim().toLowerCase() === 'kshitijpawar33@gmail.com';
-      const pendingRole = localStorage.getItem('evio_pending_role');
-      localStorage.removeItem('evio_pending_role');
-      let savedProfile: UserProfile | null = null;
-      try { savedProfile = JSON.parse(localStorage.getItem('evio_current_user') || 'null'); } catch {}
-      const profile: UserProfile = {
-        id: authUser.id,
-        name: authUser.name || authUser.email || 'EVIO Driver',
-        email: authUser.email || '',
-        phone: savedProfile?.id === authUser.id ? savedProfile.phone : '', role: isOwnerAccount ? 'supervisor' : pendingRole === 'hub' ? 'hub' : savedProfile?.id === authUser.id ? savedProfile.role : 'driver',
-        avatar: authUser.image || (savedProfile?.id === authUser.id ? savedProfile.avatar : ''),
-        isVerified: Boolean(authUser.emailVerified), walletBalance: savedProfile?.id === authUser.id ? savedProfile.walletBalance : 0,
-        ...(savedProfile?.id === authUser.id ? { subscriptionTier: savedProfile.subscriptionTier, subscriptionExpiresAt: savedProfile.subscriptionExpiresAt, savedChargerIds: savedProfile.savedChargerIds } : {})
-      };
-      setCurrentUser(profile);
-    }).catch(error => console.warn('Neon Auth session restore failed:', error));
+    (async () => {
+      try {
+        const { data, error } = await neonAuthClient.getSession();
+        if (!active || error || !data?.user) return;
+        const authUser = data.user;
+        const isOwnerAccount = authUser.email?.trim().toLowerCase() === 'kshitijpawar33@gmail.com';
+        const pendingRole = localStorage.getItem('evio_pending_role');
+        localStorage.removeItem('evio_pending_role');
+
+        let profile: UserProfile = {
+          id: authUser.id,
+          name: authUser.name || authUser.email || 'EVIO user',
+          email: authUser.email || '',
+          phone: '',
+          role: isOwnerAccount ? 'supervisor' : (pendingRole === 'hub' ? 'hub' : 'driver'),
+          avatar: authUser.image || '',
+          isVerified: Boolean(authUser.emailVerified),
+          walletBalance: 0,
+        };
+
+        const tokenRes = await neonAuthClient.token();
+        const token = tokenRes.error ? null : tokenRes.data?.token || null;
+        if (token) {
+          const response = await fetch('/api/profile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              role: pendingRole === 'hub' ? 'hub' : 'driver',
+              email: authUser.email || '',
+              name: authUser.name || authUser.email || 'EVIO user',
+              avatar: authUser.image || '',
+              isVerified: Boolean(authUser.emailVerified),
+            }),
+          });
+          if (response.ok) {
+            const payload = await response.json();
+            if (payload?.profile) profile = payload.profile;
+          }
+        }
+        if (active) setCurrentUser(profile);
+      } catch (error) {
+        console.warn('Neon Auth session restore failed:', error);
+      }
+    })();
     return () => { active = false; };
   }, []);
 
@@ -176,7 +198,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; desc: string; time: string; read: boolean }>>([]);
-  const [paymentRequests, setPaymentRequests] = useState<ManualPaymentRequest[]>(() => JSON.parse(localStorage.getItem('evio_manual_payments') || '[]'));
+  const [paymentRequests, setPaymentRequests] = useState<ManualPaymentRequest[]>(() => {
+    localStorage.removeItem('evio_manual_payments');
+    return [];
+  });
   const [sharedQueue, setSharedQueue] = useState<AppContextType['sharedQueue']>([]);
   React.useEffect(() => {
     if (!currentUser || !neonAuthClient) return;
@@ -223,12 +248,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
   const [cloudOwnerId, setCloudOwnerId] = useState<string | null>(null);
 
-  const stateCollections = { chargers, bookings, disputes, batteryDeliveries, franchiseApplications, v2vRequests, chatMessages, onlineDrivers, paymentRequests };
+  const stateCollections = {
+    chargers: chargers.filter(c => !c.isPublicStation),
+    bookings,
+    disputes,
+    batteryDeliveries,
+    franchiseApplications,
+    v2vRequests,
+    chatMessages,
+    onlineDrivers,
+    paymentRequests,
+  };
 
   const getCloudToken = async () => {
     if (!neonAuthClient) return null;
     const { data, error } = await neonAuthClient.token();
     return error ? null : data?.token || null;
+  };
+
+  const patchProfile = async (updates: Partial<Pick<UserProfile, 'name' | 'phone' | 'avatar' | 'savedChargerIds' | 'autoAcceptBookings' | 'hasV2VCapableVehicle' | 'vehicle'>>) => {
+    const token = await getCloudToken();
+    if (!token) return;
+    try {
+      await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(updates),
+      });
+    } catch (error) {
+      console.warn('Profile sync failed:', error);
+    }
   };
 
   React.useEffect(() => {
@@ -246,7 +295,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (Array.isArray(rows)) {
           const state: Record<string, unknown[]> = {};
           for (const row of rows) (state[row.collection] ||= []).push(row.record);
-          if (Array.isArray(state.chargers)) setChargers(state.chargers as ChargerListing[]);
+          if (Array.isArray(state.chargers)) {
+            setChargers(prev => {
+              const publicOnes = prev.filter(c => c.isPublicStation);
+              const cloudChargers = state.chargers as ChargerListing[];
+              const cloudIds = new Set(cloudChargers.map(c => c.id));
+              return [...cloudChargers, ...publicOnes.filter(c => !cloudIds.has(c.id))];
+            });
+          }
           if (Array.isArray(state.bookings)) setBookings(state.bookings as Booking[]);
           if (Array.isArray(state.disputes)) setDisputes(state.disputes as DisputeReport[]);
           if (Array.isArray(state.batteryDeliveries)) setBatteryDeliveries(state.batteryDeliveries as BatteryDeliveryRequest[]);
@@ -257,7 +313,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (Array.isArray(state.paymentRequests)) setPaymentRequests(state.paymentRequests as ManualPaymentRequest[]);
         }
         setCloudOwnerId(currentUser.id);
-      } catch (error) { console.warn('Neon account data unavailable; using local cached data.', error); }
+      } catch (error) { console.warn('Neon account data unavailable.', error); }
     })();
     return () => { active = false; };
   }, [currentUser?.id]);
@@ -274,40 +330,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (error) { console.warn('Neon state sync unavailable:', error); }
     }, 700);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [cloudOwnerId, currentUser?.id, chargers, bookings, disputes, batteryDeliveries, franchiseApplications, v2vRequests, chatMessages, onlineDrivers]);
+  }, [cloudOwnerId, currentUser?.id, chargers, bookings, disputes, batteryDeliveries, franchiseApplications, v2vRequests, chatMessages, onlineDrivers, paymentRequests]);
 
   useEffect(() => {
-    localStorage.setItem('evio_battery_deliveries', JSON.stringify(batteryDeliveries));
-  }, [batteryDeliveries]);
-  useEffect(() => { localStorage.setItem('evio_manual_payments', JSON.stringify(paymentRequests)); }, [paymentRequests]);
-
-  useEffect(() => {
-    localStorage.setItem('evio_franchise_apps', JSON.stringify(franchiseApplications));
-  }, [franchiseApplications]);
-
-  useEffect(() => {
-    localStorage.setItem('evio_v2v_requests', JSON.stringify(v2vRequests));
-  }, [v2vRequests]);
-
-  useEffect(() => {
+    localStorage.removeItem('evio_current_user');
     localStorage.removeItem('evio_accounts');
-  }, [registeredAccounts]);
-
-  useEffect(() => {
-    if (currentUser) {
-      localStorage.setItem('evio_current_user', JSON.stringify(currentUser));
-    } else {
-      localStorage.removeItem('evio_current_user');
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    localStorage.setItem('evio_chargers', JSON.stringify(chargers));
-  }, [chargers]);
-
-  useEffect(() => {
-    localStorage.setItem('evio_bookings', JSON.stringify(bookings));
-  }, [bookings]);
+    localStorage.removeItem('evio_chargers');
+    localStorage.removeItem('evio_bookings');
+    localStorage.removeItem('evio_disputes');
+    localStorage.removeItem('evio_battery_deliveries');
+    localStorage.removeItem('evio_franchise_apps');
+    localStorage.removeItem('evio_v2v_requests');
+    localStorage.removeItem('evio_manual_payments');
+  }, []);
 
   // Real-time Active Online EV Drivers Heartbeat (Keeps tab active in background & syncs across browser sessions)
   useEffect(() => {
@@ -392,7 +427,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const newStations = ocmStations.filter(s => !existingIds.has(s.id));
         if (newStations.length === 0) return prev;
         const merged = [...prev, ...newStations];
-        localStorage.setItem('evio_chargers', JSON.stringify(merged));
         return merged;
       });
     }).catch(err => console.warn('Open Charge Map sync warning:', err));
@@ -406,7 +440,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const loginUser = (user: UserProfile) => {
     setCurrentUser(user);
-
+    void patchProfile({
+      name: user.name,
+      phone: user.phone,
+      avatar: user.avatar,
+      savedChargerIds: user.savedChargerIds,
+      autoAcceptBookings: user.autoAcceptBookings,
+      hasV2VCapableVehicle: user.hasV2VCapableVehicle,
+      vehicle: user.vehicle,
+    });
   };
 
   const toggleSavedCharger = (chargerId: string) => {
@@ -482,6 +524,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logoutUser = () => {
     setCurrentUser(null);
+    setCloudOwnerId(null);
+    setChargers(prev => prev.filter(c => c.isPublicStation));
+    setBookings([]);
+    setDisputes([]);
+    setBatteryDeliveries([]);
+    setFranchiseApplications([]);
+    setV2vRequests([]);
+    setChatMessages([]);
+    setPaymentRequests([]);
+    setSharedQueue([]);
+    localStorage.removeItem('evio_current_user');
+    localStorage.removeItem('evio_pending_role');
+    if (neonAuthClient) {
+      void neonAuthClient.signOut().catch(err => console.warn('Sign out warning:', err));
+    }
   };
 
   const switchRole = (newRole: UserRole) => {
@@ -569,6 +626,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteCharger = (chargerId: string) => {
     setChargers(prev => prev.filter(c => c.id !== chargerId));
     setBookings(prev => prev.map(b => b.chargerId === chargerId ? { ...b, status: 'cancelled' } : b));
+    void (async () => {
+      const token = await getCloudToken();
+      if (!token) return;
+      await fetch('/api/shared-state', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ collection: 'chargers', recordId: chargerId }),
+      });
+    })().catch(err => console.warn('Charger delete sync failed:', err));
 
     setNotifications(prev => [
       {
@@ -630,6 +696,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newVal = !currentUser.autoAcceptBookings;
     const updatedUser = { ...currentUser, autoAcceptBookings: newVal };
     setCurrentUser(updatedUser);
+    void patchProfile({ autoAcceptBookings: newVal });
     setRegisteredAccounts(prev => prev.map(a => a.id === currentUser.id ? { ...a, autoAcceptBookings: newVal } : a));
     setNotifications(prev => [
       {
@@ -853,14 +920,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const request = paymentRequests.find(item => item.id === id && item.status === 'pending');
     if (!request || currentUser?.role !== 'supervisor') return;
     setPaymentRequests(prev => prev.map(item => item.id === id ? { ...item, status: approved ? 'verified' : 'rejected' } : item));
-    if (approved && currentUser.id === request.userId) {
-      if (request.kind === 'wallet_topup') setCurrentUser(prev => prev ? { ...prev, walletBalance: prev.walletBalance + request.amount } : prev);
-      if (request.kind === 'subscription' && request.plan) {
-        const expires = new Date();
-        if (request.plan === 'monthly') expires.setMonth(expires.getMonth() + 1);
-        if (request.plan === 'quarterly') expires.setMonth(expires.getMonth() + 3);
-        if (request.plan === 'annual') expires.setFullYear(expires.getFullYear() + 1);
-        setCurrentUser(prev => prev ? { ...prev, subscriptionTier: request.plan, subscriptionExpiresAt: expires.toISOString() } : prev);
+    if (approved) {
+      if (request.kind === 'wallet_topup' || request.kind === 'subscription') {
+        void (async () => {
+          const token = await getCloudToken();
+          if (!token) return;
+          await fetch('/api/profile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              action: 'credit_payment',
+              targetUserId: request.userId,
+              kind: request.kind,
+              amount: request.amount,
+              plan: request.plan,
+            }),
+          });
+        })().catch(err => console.warn('Payment credit sync failed:', err));
+      }
+      if (currentUser.id === request.userId) {
+        if (request.kind === 'wallet_topup') setCurrentUser(prev => prev ? { ...prev, walletBalance: prev.walletBalance + request.amount } : prev);
+        if (request.kind === 'subscription' && request.plan) {
+          const expires = new Date();
+          if (request.plan === 'monthly') expires.setMonth(expires.getMonth() + 1);
+          if (request.plan === 'quarterly') expires.setMonth(expires.getMonth() + 3);
+          if (request.plan === 'annual') expires.setFullYear(expires.getFullYear() + 1);
+          setCurrentUser(prev => prev ? { ...prev, subscriptionTier: request.plan, subscriptionExpiresAt: expires.toISOString() } : prev);
+        }
       }
     }
     if (request.kind === 'booking' && request.targetId) setBookings(prev => prev.map(b => b.id === request.targetId ? { ...b, paymentStatus: approved ? 'paid' : 'refunded' } : b));

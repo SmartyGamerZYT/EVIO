@@ -19,18 +19,68 @@ export const AuthScreen: React.FC<{ initialMode?: 'signin' | 'signup'; onBack?: 
   const [code, setCode] = useState('');
   const [notice, setNotice] = useState('');
 
-  const enterApp = (user: any, role: 'driver' | 'hub' = 'driver') => {
-    const resolvedRole = user.email?.trim().toLowerCase() === 'kshitijpawar33@gmail.com' ? 'supervisor' : role;
-    const profile: UserProfile = {
+  const enterApp = async (user: any, requestedRole?: 'driver' | 'hub') => {
+    const isOwner = user.email?.trim().toLowerCase() === 'kshitijpawar33@gmail.com';
+    const fallbackRole = isOwner ? 'supervisor' : (requestedRole || 'driver');
+    let profile: UserProfile = {
       id: user.id,
       name: user.name || user.email || 'EVIO user',
       email: user.email || '',
       phone: '',
-      role: resolvedRole,
+      role: fallbackRole,
       avatar: user.image || '',
       isVerified: Boolean(user.emailVerified),
       walletBalance: 0,
     };
+
+    if (neonAuthClient) {
+      try {
+        const tokenRes = await neonAuthClient.token();
+        const token = tokenRes.error ? null : tokenRes.data?.token || null;
+        if (token) {
+          const response = requestedRole
+            ? await fetch('/api/profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({
+                  role: requestedRole,
+                  email: user.email || '',
+                  name: user.name || user.email || 'EVIO user',
+                  avatar: user.image || '',
+                  isVerified: Boolean(user.emailVerified),
+                }),
+              })
+            : await fetch('/api/profile', {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+          if (response.ok) {
+            const data = await response.json();
+            if (data?.profile) {
+              profile = data.profile;
+            } else if (!requestedRole) {
+              const created = await fetch('/api/profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({
+                  role: 'driver',
+                  email: user.email || '',
+                  name: user.name || user.email || 'EVIO user',
+                  avatar: user.image || '',
+                  isVerified: Boolean(user.emailVerified),
+                }),
+              });
+              if (created.ok) {
+                const createdData = await created.json();
+                if (createdData?.profile) profile = createdData.profile;
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Could not sync profile with database:', err);
+      }
+    }
+
     loginUser(profile);
   };
 
@@ -44,14 +94,14 @@ export const AuthScreen: React.FC<{ initialMode?: 'signin' | 'signup'; onBack?: 
         const result = await neonAuthClient.signUp.email({ email: email.trim(), password, name: name.trim() });
         if (result.error) throw new Error(result.error.message || 'Could not create account.');
         const session = await neonAuthClient.getSession();
-        if (session.data?.user?.emailVerified) enterApp(session.data.user, selectedRole);
+        if (session.data?.user?.emailVerified) await enterApp(session.data.user, selectedRole);
         else { setVerificationPending(true); setNotice('Enter the verification code sent to your email.'); }
       } else {
         const result = await neonAuthClient.signIn.email({ email: email.trim(), password });
         if (result.error) throw new Error(result.error.message || 'Email or password was not accepted.');
         const session = await neonAuthClient.getSession();
         if (!session.data?.user) throw new Error('Sign-in completed but no session was returned. Please try again.');
-        enterApp(session.data.user);
+        await enterApp(session.data.user);
       }
     } catch (err) { setError(err instanceof Error ? err.message : 'Authentication failed.'); }
     finally { setLoading(false); }
@@ -72,7 +122,7 @@ export const AuthScreen: React.FC<{ initialMode?: 'signin' | 'signup'; onBack?: 
         if (signedIn.error) throw new Error(signedIn.error.message || 'Please sign in.');
         session = await neonAuthClient.getSession();
       }
-      if (session.data?.user) enterApp(session.data.user, selectedRole);
+      if (session.data?.user) await enterApp(session.data.user, selectedRole);
       else { setVerificationPending(false); setMode('signin'); setNotice('Email verified. Please log in.'); }
     } catch (err) { setError(err instanceof Error ? err.message : 'Verification failed.'); }
     finally { setLoading(false); }
@@ -96,7 +146,11 @@ export const AuthScreen: React.FC<{ initialMode?: 'signin' | 'signup'; onBack?: 
     if (!neonAuthClient) { setError('Authentication is not configured.'); return; }
     setLoading(true);
     try {
-      localStorage.setItem('evio_pending_role', mode === 'signup' ? selectedRole : 'driver');
+      if (mode === 'signup') {
+        localStorage.setItem('evio_pending_role', selectedRole);
+      } else {
+        localStorage.removeItem('evio_pending_role');
+      }
       const result = await neonAuthClient.signIn.social({ provider: 'google', callbackURL: window.location.origin });
       if (result.error) throw new Error(result.error.message || 'Google sign-in failed.');
     } catch (err) {

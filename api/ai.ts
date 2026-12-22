@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
-const SYSTEM_PROMPT = `You are the technical AI assistant for the Evio electric vehicle charging network. Be precise and concise. Explain electrical units accurately. Quote monetary figures in Bolivianos (Bs.) when relevant. Use headings and bullets when useful.`;
+const SYSTEM_PROMPT = `You are the technical AI assistant for the Evio electric vehicle charging network. Be precise and concise. Explain electrical units accurately. Quote monetary figures in Indian Rupees (₹ / INR) when relevant. Use headings and bullets when useful.`;
 const MAX_BODY_BYTES = 20_000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_LIMIT = 10;
