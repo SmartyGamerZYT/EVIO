@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, 
   Zap, 
@@ -18,7 +19,20 @@ import {
 } from 'lucide-react';
 import { ChargerListing, Booking } from '../../types';
 import { useApp } from '../../context/AppContext';
+import { neonAuthClient } from '../../services/neonAuth';
 import { ReceiptModal } from './ReceiptModal';
+
+interface LiveSocketTelemetry {
+  socketKey: string;
+  voltage: number | null;
+  ampere: number | null;
+  powerKw: number | null;
+  energyKwh: number | null;
+  temperatureC: number | null;
+  status: string;
+  lastSeen: string | null;
+  connected: boolean;
+}
 
 interface ChargerInspectionModalProps {
   charger: ChargerListing;
@@ -37,9 +51,80 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
   onDelete,
   onTogglePause,
 }) => {
-  const { bookings, formatCurrency } = useApp();
+  const { bookings, formatCurrency, updateChargerSmartSocket } = useApp();
   const [timeframe, setTimeframe] = useState<'today' | 'week' | 'month'>('today');
   const [selectedReceiptBooking, setSelectedReceiptBooking] = useState<Booking | null>(null);
+  const [socketKeyInput, setSocketKeyInput] = useState(charger.smartSocketKey || '');
+  const [socketCheckState, setSocketCheckState] = useState<'idle' | 'checking' | 'connected' | 'failed'>(
+    charger.smartSocketConnected ? 'connected' : 'idle'
+  );
+  const [socketCheckMessage, setSocketCheckMessage] = useState('');
+  const [liveTelemetry, setLiveTelemetry] = useState<LiveSocketTelemetry | null>(null);
+
+  const fetchLiveTelemetry = async (keyToFetch: string) => {
+    const trimmed = keyToFetch.trim();
+    if (!trimmed || !neonAuthClient) return;
+    try {
+      const tokenRes = await neonAuthClient.token();
+      const token = tokenRes.error ? null : tokenRes.data?.token;
+      if (!token) return;
+      const res = await fetch(`/api/telemetry?socketKey=${encodeURIComponent(trimmed)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setLiveTelemetry(data.telemetry || null);
+      if (data.connected) {
+        setSocketCheckState('connected');
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    const activeKey = charger.smartSocketKey?.trim();
+    if (!activeKey) return;
+    void fetchLiveTelemetry(activeKey);
+    const timer = window.setInterval(() => {
+      void fetchLiveTelemetry(activeKey);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [charger.id, charger.smartSocketKey]);
+
+  const handleCheckSocket = async () => {
+    const trimmed = socketKeyInput.trim();
+    if (!trimmed) {
+      setSocketCheckState('failed');
+      setSocketCheckMessage('Enter a Smart Socket Key first.');
+      return;
+    }
+    setSocketCheckState('checking');
+    setSocketCheckMessage('');
+    try {
+      const tokenRes = neonAuthClient ? await neonAuthClient.token() : null;
+      const token = tokenRes && !tokenRes.error ? tokenRes.data?.token : null;
+      if (!token) throw new Error('Sign in required.');
+      const res = await fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'check', socketKey: trimmed }),
+      });
+      const data = await res.json();
+      if (res.ok && data.connected) {
+        setSocketCheckState('connected');
+        setSocketCheckMessage(data.message || 'Successfully connected');
+        setLiveTelemetry(data.telemetry || null);
+        updateChargerSmartSocket(charger.id, trimmed, true);
+      } else {
+        setSocketCheckState('failed');
+        setSocketCheckMessage(data.message || data.error || 'Failed, retry');
+        setLiveTelemetry(data.telemetry || null);
+        updateChargerSmartSocket(charger.id, trimmed, false);
+      }
+    } catch {
+      setSocketCheckState('failed');
+      setSocketCheckMessage('Failed, retry');
+    }
+  };
 
   // Filter sessions specifically for this charger
   const stationBookings = bookings.filter(b => b.chargerId === charger.id);
@@ -75,9 +160,12 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
   const polylineStr = pts.map(p => `${p.x},${p.y}`).join(' ');
   const polygonStr = `${pts[0].x},${svgHeight - paddingY} ` + polylineStr + ` ${pts[pts.length - 1].x},${svgHeight - paddingY}`;
 
-  return (
-    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto font-sans">
-      <div className="bg-white border border-[#BAE6FD] rounded-card w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl relative my-auto space-y-6">
+  const modalContent = (
+    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 font-sans" onClick={onClose}>
+      <div
+        className="bg-white border border-[#BAE6FD] rounded-card w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl relative space-y-6"
+        onClick={e => e.stopPropagation()}
+      >
         
         {/* Close Button */}
         <button
@@ -143,6 +231,98 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
             <span className="text-[10px] text-[#64748B] block font-semibold uppercase">Earthing Test</span>
             <span className="text-lg font-bold text-[#16A34A] mt-0.5 block">&lt; 4.8 Ω (Passed)</span>
           </div>
+        </div>
+
+        {/* LIVE SMART SOCKET TELEMETRY */}
+        <div className="bg-white border border-[#BAE6FD] rounded-xl p-5 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-[#0284C7]" />
+                <h3 className="text-sm font-bold text-[#0F172A] font-mono">
+                  Live Smart Socket Telemetry
+                </h3>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
+                  liveTelemetry?.connected
+                    ? 'bg-[#DCFCE7] text-[#16A34A] border border-[#86EFAC]'
+                    : 'bg-[#F1F5F9] text-[#64748B] border border-[#CBD5E1]'
+                }`}>
+                  {liveTelemetry?.connected ? 'LIVE CONNECTED' : 'NO LIVE SIGNAL'}
+                </span>
+              </div>
+              <p className="text-xs text-[#64748B] font-mono mt-0.5">
+                Real-time voltage, ampere, and power pushed from your Smart Socket hardware to <code className="px-1 py-0.5 bg-[#F1F5F9] rounded">/api/telemetry</code>.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              placeholder="Enter Smart Socket Key (SC Key)"
+              value={socketKeyInput}
+              onChange={e => {
+                setSocketKeyInput(e.target.value);
+                setSocketCheckState('idle');
+                setSocketCheckMessage('');
+              }}
+              className="flex-1 px-3.5 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl font-mono text-xs text-[#0F172A] focus:border-[#0284C7] focus:bg-white"
+            />
+            <button
+              type="button"
+              onClick={handleCheckSocket}
+              disabled={socketCheckState === 'checking'}
+              className="px-4 py-2 rounded-xl bg-[#1C1917] hover:bg-[#334155] text-white font-mono text-xs font-bold disabled:opacity-60"
+            >
+              {socketCheckState === 'checking' ? 'Checking…' : 'Check'}
+            </button>
+          </div>
+
+          {socketCheckState === 'connected' && socketCheckMessage && (
+            <p className="text-xs font-mono font-bold text-[#16A34A]">✓ {socketCheckMessage}</p>
+          )}
+          {socketCheckState === 'failed' && (
+            <p className="text-xs font-mono font-bold text-[#DC2626]">✕ {socketCheckMessage || 'Failed, retry'}</p>
+          )}
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono text-center">
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+              <span className="text-[10px] text-[#64748B] block uppercase">Voltage</span>
+              <span className="text-base font-bold text-[#0F172A] mt-0.5 block">
+                {liveTelemetry?.voltage !== null && liveTelemetry?.voltage !== undefined ? `${liveTelemetry.voltage} V` : '—'}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+              <span className="text-[10px] text-[#64748B] block uppercase">Ampere</span>
+              <span className="text-base font-bold text-[#0284C7] mt-0.5 block">
+                {liveTelemetry?.ampere !== null && liveTelemetry?.ampere !== undefined ? `${liveTelemetry.ampere} A` : '—'}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+              <span className="text-[10px] text-[#64748B] block uppercase">Live Power</span>
+              <span className="text-base font-bold text-[#16A34A] mt-0.5 block">
+                {liveTelemetry?.powerKw !== null && liveTelemetry?.powerKw !== undefined ? `${liveTelemetry.powerKw} kW` : '—'}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+              <span className="text-[10px] text-[#64748B] block uppercase">Energy</span>
+              <span className="text-base font-bold text-[#0F172A] mt-0.5 block">
+                {liveTelemetry?.energyKwh !== null && liveTelemetry?.energyKwh !== undefined ? `${liveTelemetry.energyKwh} kWh` : '—'}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+              <span className="text-[10px] text-[#64748B] block uppercase">Temp</span>
+              <span className="text-base font-bold text-[#0F172A] mt-0.5 block">
+                {liveTelemetry?.temperatureC !== null && liveTelemetry?.temperatureC !== undefined ? `${liveTelemetry.temperatureC} °C` : '—'}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-[11px] font-mono text-[#64748B]">
+            {liveTelemetry?.lastSeen
+              ? `Last device update: ${new Date(liveTelemetry.lastSeen).toLocaleString()}`
+              : 'Waiting for live telemetry from Smart Socket hardware. No simulated data is shown.'}
+          </p>
         </div>
 
         {/* POWER DELIVERY & ELECTRICAL TELEMETRY GRAPH */}
@@ -384,4 +564,6 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
       )}
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

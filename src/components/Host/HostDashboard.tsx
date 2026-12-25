@@ -56,6 +56,8 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
     deleteCharger,
     acceptBookingRequest,
     declineBookingRequest,
+    startChargingSession,
+    stopActiveSession,
     autoAcceptBookings,
     toggleAutoAcceptBookings,
     batteryDeliveries,
@@ -69,6 +71,8 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
   const [showCalendar, setShowCalendar] = useState(false);
   const [calendarDay, setCalendarDay] = useState(() => bookingCalendarDate({ queueCreatedAt: new Date().toISOString(), startTime: '' } as Booking));
   const [hoverDay, setHoverDay] = useState<number | null>(null);
+  const [hostSocInput, setHostSocInput] = useState<Record<string, string>>({});
+  const [hostSessionNotice, setHostSessionNotice] = useState<Record<string, string>>({});
 
   // Filter strictly for chargers listed by this Hub Operator
   const myChargers = chargers.filter(c => 
@@ -600,6 +604,104 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
                 ))}
               </div>
             )}
+
+            {/* Confirmed & Active Sessions (Dual-Confirmation Start / End) */}
+            {hostBookings.filter(b => b.status === 'confirmed' || b.status === 'active').length > 0 && (
+              <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                <span className="text-[11px] uppercase font-mono font-bold text-[#0F172A] tracking-wider block">
+                  Live &amp; Ready Sessions ({hostBookings.filter(b => b.status === 'confirmed' || b.status === 'active').length})
+                </span>
+                {hostBookings
+                  .filter(b => b.status === 'confirmed' || b.status === 'active')
+                  .map(b => (
+                    <div key={b.id} className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] space-y-2.5 text-xs font-mono">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#0F172A]">{b.driverName} · {b.driverVehicle}</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          b.status === 'active' ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#E0F2FE] text-[#0284C7]'
+                        }`}>
+                          {b.status === 'active' ? 'CHARGING ACTIVE' : 'CONFIRMED'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#64748B]">
+                        {b.chargerTitle} · {b.startTime}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={b.status === 'active' ? (b.activeSession?.startBatteryPct ?? 0) : 0}
+                          max={100}
+                          placeholder={b.status === 'active' ? 'End %' : 'Start %'}
+                          value={hostSocInput[b.id] ?? ''}
+                          onChange={e => setHostSocInput(prev => ({ ...prev, [b.id]: e.target.value }))}
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-xs text-[#0F172A]"
+                        />
+                        {b.status === 'confirmed' ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const raw = hostSocInput[b.id];
+                              const pct = Number(raw);
+                              if (raw === undefined || raw === '' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+                                setHostSessionNotice(prev => ({ ...prev, [b.id]: 'Enter vehicle battery % (0-100).' }));
+                                return;
+                              }
+                              const res = await startChargingSession(b.id, pct, 'host');
+                              setHostSessionNotice(prev => ({
+                                ...prev,
+                                [b.id]: res.started ? 'Charging started!' : (res.waitingMessage || res.error || ''),
+                              }));
+                              if (res.started) setHostSocInput(prev => ({ ...prev, [b.id]: '' }));
+                            }}
+                            className="flex-1 py-1.5 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs"
+                          >
+                            Start Charging
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const raw = hostSocInput[b.id];
+                              const pct = Number(raw);
+                              const minPct = b.activeSession?.startBatteryPct ?? 0;
+                              if (raw === undefined || raw === '' || !Number.isFinite(pct) || pct < minPct || pct > 100) {
+                                setHostSessionNotice(prev => ({ ...prev, [b.id]: `Enter ending battery % (${minPct}-100).` }));
+                                return;
+                              }
+                              const res = await stopActiveSession(b.id, pct, 'host');
+                              setHostSessionNotice(prev => ({
+                                ...prev,
+                                [b.id]: res.completed ? 'Session ended & bill calculated!' : (res.waitingMessage || res.error || ''),
+                              }));
+                            }}
+                            className="flex-1 py-1.5 px-3 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold text-xs"
+                          >
+                            End Session
+                          </button>
+                        )}
+                      </div>
+
+                      {(hostSessionNotice[b.id] ||
+                        (b.status === 'confirmed' && b.hostStartConfirmed && !b.driverStartConfirmed) ||
+                        (b.status === 'confirmed' && b.driverStartConfirmed && !b.hostStartConfirmed) ||
+                        (b.status === 'active' && b.hostEndConfirmed && !b.driverEndConfirmed) ||
+                        (b.status === 'active' && b.driverEndConfirmed && !b.hostEndConfirmed)) && (
+                        <p className="text-[11px] font-bold text-[#B45309] bg-[#FEF3C7] border border-[#FDE68A] rounded-lg px-2.5 py-1.5">
+                          {hostSessionNotice[b.id] ||
+                            (b.status === 'confirmed'
+                              ? (b.hostStartConfirmed && !b.driverStartConfirmed
+                                  ? 'Waiting for EV Driver: The driver has not clicked Start Charging yet.'
+                                  : 'Driver is ready! Enter battery % and click Start Charging.')
+                              : (b.hostEndConfirmed && !b.driverEndConfirmed
+                                  ? 'Waiting for EV Driver: The driver has not clicked End Session yet.'
+                                  : 'Driver requested End Session. Enter ending % and click End Session.'))}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
 
           {/* Swappable Battery Delivery Orders for this Hub */}
@@ -670,6 +772,104 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Confirmed & Active Sessions (Dual-Confirmation Start / End) */}
+            {hostBookings.filter(b => b.status === 'confirmed' || b.status === 'active').length > 0 && (
+              <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                <span className="text-[11px] uppercase font-mono font-bold text-[#0F172A] tracking-wider block">
+                  Live &amp; Ready Sessions ({hostBookings.filter(b => b.status === 'confirmed' || b.status === 'active').length})
+                </span>
+                {hostBookings
+                  .filter(b => b.status === 'confirmed' || b.status === 'active')
+                  .map(b => (
+                    <div key={b.id} className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] space-y-2.5 text-xs font-mono">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#0F172A]">{b.driverName} · {b.driverVehicle}</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                          b.status === 'active' ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#E0F2FE] text-[#0284C7]'
+                        }`}>
+                          {b.status === 'active' ? 'CHARGING ACTIVE' : 'CONFIRMED'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#64748B]">
+                        {b.chargerTitle} · {b.startTime}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={b.status === 'active' ? (b.activeSession?.startBatteryPct ?? 0) : 0}
+                          max={100}
+                          placeholder={b.status === 'active' ? 'End %' : 'Start %'}
+                          value={hostSocInput[b.id] ?? ''}
+                          onChange={e => setHostSocInput(prev => ({ ...prev, [b.id]: e.target.value }))}
+                          className="w-24 px-2.5 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-xs text-[#0F172A]"
+                        />
+                        {b.status === 'confirmed' ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const raw = hostSocInput[b.id];
+                              const pct = Number(raw);
+                              if (raw === undefined || raw === '' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+                                setHostSessionNotice(prev => ({ ...prev, [b.id]: 'Enter vehicle battery % (0-100).' }));
+                                return;
+                              }
+                              const res = await startChargingSession(b.id, pct, 'host');
+                              setHostSessionNotice(prev => ({
+                                ...prev,
+                                [b.id]: res.started ? 'Charging started!' : (res.waitingMessage || res.error || ''),
+                              }));
+                              if (res.started) setHostSocInput(prev => ({ ...prev, [b.id]: '' }));
+                            }}
+                            className="flex-1 py-1.5 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs"
+                          >
+                            Start Charging
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const raw = hostSocInput[b.id];
+                              const pct = Number(raw);
+                              const minPct = b.activeSession?.startBatteryPct ?? 0;
+                              if (raw === undefined || raw === '' || !Number.isFinite(pct) || pct < minPct || pct > 100) {
+                                setHostSessionNotice(prev => ({ ...prev, [b.id]: `Enter ending battery % (${minPct}-100).` }));
+                                return;
+                              }
+                              const res = await stopActiveSession(b.id, pct, 'host');
+                              setHostSessionNotice(prev => ({
+                                ...prev,
+                                [b.id]: res.completed ? 'Session ended & bill calculated!' : (res.waitingMessage || res.error || ''),
+                              }));
+                            }}
+                            className="flex-1 py-1.5 px-3 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold text-xs"
+                          >
+                            End Session
+                          </button>
+                        )}
+                      </div>
+
+                      {(hostSessionNotice[b.id] ||
+                        (b.status === 'confirmed' && b.hostStartConfirmed && !b.driverStartConfirmed) ||
+                        (b.status === 'confirmed' && b.driverStartConfirmed && !b.hostStartConfirmed) ||
+                        (b.status === 'active' && b.hostEndConfirmed && !b.driverEndConfirmed) ||
+                        (b.status === 'active' && b.driverEndConfirmed && !b.hostEndConfirmed)) && (
+                        <p className="text-[11px] font-bold text-[#B45309] bg-[#FEF3C7] border border-[#FDE68A] rounded-lg px-2.5 py-1.5">
+                          {hostSessionNotice[b.id] ||
+                            (b.status === 'confirmed'
+                              ? (b.hostStartConfirmed && !b.driverStartConfirmed
+                                  ? 'Waiting for EV Driver: The driver has not clicked Start Charging yet.'
+                                  : 'Driver is ready! Enter battery % and click Start Charging.')
+                              : (b.hostEndConfirmed && !b.driverEndConfirmed
+                                  ? 'Waiting for EV Driver: The driver has not clicked End Session yet.'
+                                  : 'Driver requested End Session. Enter ending % and click End Session.'))}
+                        </p>
+                      )}
+                    </div>
+                  ))}
               </div>
             )}
           </div>

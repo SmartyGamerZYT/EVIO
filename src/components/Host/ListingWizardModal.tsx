@@ -19,6 +19,7 @@ import {
   Hotel
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { neonAuthClient } from '../../services/neonAuth';
 import { ConnectorType, PowerTier, PricingType, LocationPremiseType } from '../../types';
 import { convertFileToWebP } from '../../utils/imageUtils';
 
@@ -175,7 +176,42 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
 
   const [bookingMode, setBookingMode] = useState<'instant' | 'approval'>('approval');
   const [certificateName, setCertificateName] = useState('');
+  const [smartSocketKey, setSmartSocketKey] = useState('');
+  const [socketCheckStatus, setSocketCheckStatus] = useState<'idle' | 'checking' | 'connected' | 'failed'>('idle');
+  const [socketCheckMessage, setSocketCheckMessage] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+
+  const checkSmartSocket = async () => {
+    const key = smartSocketKey.trim();
+    if (!key) {
+      setSocketCheckStatus('failed');
+      setSocketCheckMessage('Enter a Smart Socket Key first.');
+      return;
+    }
+    setSocketCheckStatus('checking');
+    setSocketCheckMessage('');
+    try {
+      const tokenRes = neonAuthClient ? await neonAuthClient.token() : null;
+      const token = tokenRes && !tokenRes.error ? tokenRes.data?.token : null;
+      if (!token) throw new Error('Sign in required.');
+      const res = await fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'check', socketKey: key }),
+      });
+      const data = await res.json();
+      if (res.ok && data.connected) {
+        setSocketCheckStatus('connected');
+        setSocketCheckMessage(data.message || 'Successfully connected');
+      } else {
+        setSocketCheckStatus('failed');
+        setSocketCheckMessage(data.message || data.error || 'Failed, retry');
+      }
+    } catch {
+      setSocketCheckStatus('failed');
+      setSocketCheckMessage('Failed, retry');
+    }
+  };
 
   const toggleConnector = (connector: ConnectorType) => {
     if (selectedConnectors.includes(connector)) {
@@ -246,6 +282,7 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
       priceRate,
       safetyCertificateName: certificateName,
       safetyCertificateVerified: false,
+      ...(smartSocketKey.trim() ? { smartSocketKey: smartSocketKey.trim(), smartSocketConnected: socketCheckStatus === 'connected' } : {}),
       schedule: {
         is247,
         days: selectedDays,
@@ -560,6 +597,46 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
                     );
                   })}
                 </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-[#BAE6FD] bg-[#F8FAFC] space-y-2">
+                <label className="text-xs font-mono font-bold text-[#0F172A] block">
+                  Smart Socket Key (SC Key)
+                </label>
+                <p className="text-[11px] text-[#64748B]">
+                  Enter your hardware Smart Socket Key so your telemetry device can stream live voltage (V), ampere (A), and power (kW) to this charger.
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="e.g. SC-EVIO-001"
+                    value={smartSocketKey}
+                    onChange={e => {
+                      setSmartSocketKey(e.target.value);
+                      setSocketCheckStatus('idle');
+                      setSocketCheckMessage('');
+                    }}
+                    className="flex-1 px-3.5 py-2.5 bg-white border border-[#CBD5E1] rounded-xl font-mono text-xs text-[#0F172A] focus:border-[#0284C7]"
+                  />
+                  <button
+                    type="button"
+                    onClick={checkSmartSocket}
+                    disabled={socketCheckStatus === 'checking'}
+                    className="px-4 py-2.5 rounded-xl bg-[#1C1917] hover:bg-[#334155] text-white font-mono text-xs font-bold disabled:opacity-60"
+                  >
+                    {socketCheckStatus === 'checking' ? 'Checking…' : 'Check'}
+                  </button>
+                </div>
+                {socketCheckStatus === 'connected' && (
+                  <p className="text-xs font-mono font-bold text-[#16A34A]">
+                    ✓ {socketCheckMessage || 'Successfully connected'}
+                  </p>
+                )}
+                {socketCheckStatus === 'failed' && (
+                  <p className="text-xs font-mono font-bold text-[#DC2626]">
+                    ✕ {socketCheckMessage || 'Failed, retry'}
+                  </p>
+                )}
               </div>
             </div>
           )}

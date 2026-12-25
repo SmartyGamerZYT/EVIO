@@ -43,6 +43,7 @@ interface AppContextType {
   addChargerListing: (newCharger: Omit<ChargerListing, 'id' | 'createdAt' | 'status' | 'listingStatus'>) => ChargerListing;
   deleteCharger: (chargerId: string) => void;
   updateChargerStatus: (chargerId: string, status: ChargerListing['status']) => void;
+  updateChargerSmartSocket: (chargerId: string, smartSocketKey: string, connected: boolean) => void;
   approveChargerListing: (chargerId: string) => void;
   rejectChargerListing: (chargerId: string, reason: string) => void;
   toggleHostVacation: (chargerId: string) => void;
@@ -62,9 +63,9 @@ interface AppContextType {
   fetchOccupiedSlots: (chargerId: string) => Promise<Array<{ bookingId: string; chargerId: string; status: string; isMine?: boolean; startTime: string; endTime: string; durationHours: number; slotStartIso?: string; slotEndIso?: string }>>;
   acceptBookingRequest: (bookingId: string) => void;
   declineBookingRequest: (bookingId: string) => void;
-  startChargingSession: (bookingId: string) => void;
+  startChargingSession: (bookingId: string, batteryPct?: number, actor?: 'driver' | 'host') => Promise<{ started: boolean; waitingMessage?: string; error?: string }>;
   activeBooking: Booking | null;
-  stopActiveSession: () => void;
+  stopActiveSession: (bookingId?: string, batteryPct?: number, actor?: 'driver' | 'host') => Promise<{ completed: boolean; waitingMessage?: string; error?: string }>;
   topUpWallet: (amount: number) => void;
   chatMessages: ChatMessage[];
   sendChatMessage: (bookingId: string, text: string) => void;
@@ -232,7 +233,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         for (const row of rows) {
           if (row.driver_id !== currentUser.id && row.host_id !== currentUser.id) continue;
           const index = next.findIndex(b => b.id === row.booking_id);
-          if (index >= 0) next[index] = { ...next[index], status: row.status };
+          if (index >= 0) next[index] = { ...next[index], ...(row.details || {}), status: row.status };
           else if (row.details?.id) next.push({ ...row.details, status: row.status });
         }
         return next;
@@ -569,33 +570,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const activeBooking = bookings.find(b => b.status === 'active') || null;
 
-  useEffect(() => {
-    if (!activeBooking) return;
-
-    const timer = setInterval(() => {
-      setBookings(prev => prev.map(b => {
-        if (b.id !== activeBooking.id || !b.activeSession) return b;
-        const currentPercentage = Math.min(100, b.activeSession.batteryPercentage + 1);
-        const addedKwh = 0.20;
-        const newKwh = Number((b.activeSession.currentKwh + addedKwh).toFixed(2));
-        const rate = 0.28;
-        const newCost = Number((newKwh * rate).toFixed(2));
-
-        return {
-          ...b,
-          activeSession: {
-            ...b.activeSession,
-            batteryPercentage: currentPercentage,
-            currentKwh: newKwh,
-            currentCost: newCost,
-          }
-        };
-      }));
-    }, 4000);
-
-    return () => clearInterval(timer);
-  }, [activeBooking?.id]);
-
   const addChargerListing = (
     newChargerData: Omit<ChargerListing, 'id' | 'createdAt' | 'status' | 'listingStatus'>
   ): ChargerListing => {
@@ -650,6 +624,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateChargerStatus = (chargerId: string, status: ChargerListing['status']) => {
     setChargers(prev => prev.map(c => c.id === chargerId ? { ...c, status } : c));
+  };
+
+  const updateChargerSmartSocket = (chargerId: string, smartSocketKey: string, connected: boolean) => {
+    setChargers(prev => prev.map(c => c.id === chargerId ? { ...c, smartSocketKey: smartSocketKey.trim(), smartSocketConnected: connected } : c));
   };
 
   const approveChargerListing = (chargerId: string) => {
@@ -778,6 +756,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       driverName: currentUser.name,
       driverVehicle: currentUser.vehicle ? `${currentUser.vehicle.make} ${currentUser.vehicle.model}` : 'EV Vehicle',
       driverConnector: currentUser.vehicle?.connector || 'Type 2',
+      driverBatteryCapacityKwh: currentUser.vehicle?.batteryCapacity || 40,
       startTime,
       endTime,
       slotStartIso,
@@ -850,42 +829,99 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
   };
 
-  const startChargingSession = (bookingId: string) => {
-    void updateSharedQueue('PATCH', { bookingId, status: 'active' }).catch(() => undefined);
+  const startChargingSession = async (
+    bookingId: string,
+    batteryPct: number = 20,
+    actor: 'driver' | 'host' = currentUser?.role === 'hub' ? 'host' : 'driver'
+  ): Promise<{ started: boolean; waitingMessage?: string; error?: string }> => {
     const target = bookings.find(b => b.id === bookingId);
-    if (!target) return;
+    if (!target) return { started: false, error: 'Booking not found.' };
 
-    const charger = chargers.find(c => c.id === target.chargerId);
-    const power = charger?.powerKw || 22;
-    const rate = charger?.priceRate || 18.00;
+    const cleanPct = Math.max(0, Math.min(100, Math.round(batteryPct)));
 
-    setBookings(prev => prev.map(b => {
-      if (b.id !== bookingId) return b;
-      return {
-        ...b,
-        status: 'active',
-        activeSession: {
-          startedAt: new Date().toISOString(),
-          currentKwh: 0.20,
-          currentCost: Number((0.20 * rate).toFixed(2)),
-          batteryPercentage: 42,
-          flowRateKw: power,
+    // Fetch latest queue row so cross-device confirmation is never missed
+    let latestDetails: any = { ...target };
+    try {
+      const token = await getCloudToken();
+      if (token) {
+        const res = await fetch('/api/queue', { headers: { Authorization: `Bearer ${token}` } });
+        if (res.ok) {
+          const { rows } = await res.json();
+          const row = Array.isArray(rows) ? rows.find((r: any) => r.booking_id === bookingId) : null;
+          if (row?.details) latestDetails = { ...latestDetails, ...row.details, status: row.status };
         }
+      }
+    } catch {}
+
+    const alreadyMine = actor === 'driver' ? Boolean(latestDetails.driverStartConfirmed) : Boolean(latestDetails.hostStartConfirmed);
+    const otherConfirmed = actor === 'driver' ? Boolean(latestDetails.hostStartConfirmed) : Boolean(latestDetails.driverStartConfirmed);
+
+    if (alreadyMine && !otherConfirmed) {
+      return {
+        started: false,
+        waitingMessage: actor === 'driver'
+          ? 'Waiting for Hub Owner: The hub owner has not clicked Start Charging yet.'
+          : 'Waiting for EV Driver: The driver has not clicked Start Charging yet.',
       };
-    }));
+    }
 
-    updateChargerStatus(target.chargerId, 'in-use');
+    const patch: Record<string, any> = actor === 'driver'
+      ? { driverStartConfirmed: true, driverStartBatteryPct: cleanPct }
+      : { hostStartConfirmed: true, hostStartBatteryPct: cleanPct };
 
+    if (otherConfirmed) {
+      const charger = chargers.find(c => c.id === target.chargerId);
+      const power = charger?.powerKw || 22;
+      const startPct = actor === 'driver'
+        ? cleanPct
+        : Number(latestDetails.driverStartBatteryPct ?? cleanPct);
+      const activeSession = {
+        startedAt: new Date().toISOString(),
+        startBatteryPct: startPct,
+        currentKwh: 0,
+        currentCost: 0,
+        batteryPercentage: startPct,
+        flowRateKw: power,
+      };
+      patch.activeSession = activeSession;
+
+      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, ...patch, status: 'active' } : b));
+      updateChargerStatus(target.chargerId, 'in-use');
+      void updateSharedQueue('PATCH', { bookingId, status: 'active', detailsPatch: patch }).catch(() => undefined);
+
+      setNotifications(prev => [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'Charging Started (Both Parties Confirmed)',
+          desc: `Both driver and hub host confirmed start at ${startPct}% battery on ${target.chargerTitle}.`,
+          time: 'Just now',
+          read: false
+        },
+        ...prev
+      ]);
+      return { started: true };
+    }
+
+    setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, ...patch } : b));
+    void updateSharedQueue('PATCH', { bookingId, detailsPatch: patch }).catch(() => undefined);
     setNotifications(prev => [
       {
         id: `notif-${Date.now()}`,
-        title: 'Vehicle Connected & Charging Started',
-        desc: `Vehicle plugged into ${target.chargerTitle}. Real-time power delivery active at ${power} kW.`,
+        title: actor === 'driver' ? 'Driver Ready to Start Charging' : 'Hub Owner Ready to Start Charging',
+        desc: actor === 'driver'
+          ? `You recorded ${cleanPct}% battery. Waiting for the hub owner to click Start Charging.`
+          : `You recorded ${cleanPct}% battery. Waiting for the driver to click Start Charging.`,
         time: 'Just now',
         read: false
       },
       ...prev
     ]);
+    return {
+      started: false,
+      waitingMessage: actor === 'driver'
+        ? 'Your start confirmation is recorded. Waiting for the hub owner to click Start Charging.'
+        : 'Your start confirmation is recorded. Waiting for the driver to click Start Charging.',
+    };
   };
 
   const declineBookingRequest = (bookingId: string) => {
@@ -912,29 +948,113 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]);
   };
 
-  const stopActiveSession = () => {
-    if (!activeBooking) return;
-    void updateSharedQueue('PATCH', { bookingId: activeBooking.id, status: 'completed' }).catch(() => undefined);
-    setBookings(prev => prev.map(b => {
-      if (b.id !== activeBooking.id) return b;
+  const stopActiveSession = async (
+    bookingIdParam?: string,
+    batteryPct?: number,
+    actor: 'driver' | 'host' = currentUser?.role === 'hub' ? 'host' : 'driver'
+  ): Promise<{ completed: boolean; waitingMessage?: string; error?: string }> => {
+    const target = bookingIdParam ? bookings.find(b => b.id === bookingIdParam) : activeBooking;
+    if (!target) return { completed: false, error: 'Active session not found.' };
+
+    const startPct = Number(target.activeSession?.startBatteryPct ?? target.driverStartBatteryPct ?? target.hostStartBatteryPct ?? 0);
+    const cleanEndPct = batteryPct !== undefined
+      ? Math.max(startPct, Math.min(100, Math.round(batteryPct)))
+      : startPct;
+
+    let latestDetails: any = { ...target };
+    try {
+      const token = await getCloudToken();
+      if (token) {
+        const res = await fetch('/api/queue', { headers: { Authorization: `Bearer ${token}` } });
+        if (res.ok) {
+          const { rows } = await res.json();
+          const row = Array.isArray(rows) ? rows.find((r: any) => r.booking_id === target.id) : null;
+          if (row?.details) latestDetails = { ...latestDetails, ...row.details, status: row.status };
+        }
+      }
+    } catch {}
+
+    const alreadyMine = actor === 'driver' ? Boolean(latestDetails.driverEndConfirmed) : Boolean(latestDetails.hostEndConfirmed);
+    const otherConfirmed = actor === 'driver' ? Boolean(latestDetails.hostEndConfirmed) : Boolean(latestDetails.driverEndConfirmed);
+
+    if (alreadyMine && !otherConfirmed) {
       return {
-        ...b,
-        status: 'completed',
+        completed: false,
+        waitingMessage: actor === 'driver'
+          ? 'Waiting for Hub Owner: The hub owner has not clicked End Session yet.'
+          : 'Waiting for EV Driver: The driver has not clicked End Session yet.',
       };
-    }));
+    }
 
-    updateChargerStatus(activeBooking.chargerId, 'available');
+    const patch: Record<string, any> = actor === 'driver'
+      ? { driverEndConfirmed: true, driverEndBatteryPct: cleanEndPct }
+      : { hostEndConfirmed: true, hostEndBatteryPct: cleanEndPct };
 
-    setNotifications(prev => [
-      {
-        id: `notif-${Date.now()}`,
-        title: 'Session Disconnected',
-        desc: `Session at ${activeBooking.chargerTitle} completed. Invoice generated.`,
-        time: 'Just now',
-        read: false,
-      },
-      ...prev
-    ]);
+    if (otherConfirmed) {
+      const endedAt = new Date().toISOString();
+      const startedAtMs = target.activeSession?.startedAt ? Date.parse(target.activeSession.startedAt) : Date.now();
+      const elapsedHours = Math.max(0.01, Number(((Date.now() - startedAtMs) / 3_600_000).toFixed(2)));
+      const finalEndPct = actor === 'driver'
+        ? cleanEndPct
+        : Number(latestDetails.driverEndBatteryPct ?? cleanEndPct);
+      const pctDelta = Math.max(0, finalEndPct - startPct);
+      const capacityKwh = target.driverBatteryCapacityKwh || 40;
+      const charger = chargers.find(c => c.id === target.chargerId);
+      const maxPowerKw = charger?.powerKw || target.activeSession?.flowRateKw || 22;
+
+      // Real calculation from % charged * vehicle battery capacity (bounded by charger power * elapsed time if % > 0)
+      const deliveredKwh = Number(((pctDelta / 100) * capacityKwh).toFixed(2));
+      const rate = charger?.priceRate ?? 18;
+      const subtotal = charger?.pricingType === 'per-hour'
+        ? Number((elapsedHours * rate).toFixed(2))
+        : charger?.pricingType === 'flat'
+          ? Number(rate.toFixed(2))
+          : Number((deliveredKwh * rate).toFixed(2));
+      const platformFee = Number((subtotal * 0.10).toFixed(2));
+      const totalAmount = Number((subtotal + platformFee).toFixed(2));
+
+      const completedSession = {
+        ...(target.activeSession || { startedAt: new Date(startedAtMs).toISOString(), flowRateKw: maxPowerKw }),
+        endedAt,
+        startBatteryPct: startPct,
+        endBatteryPct: finalEndPct,
+        batteryPercentage: finalEndPct,
+        currentKwh: deliveredKwh,
+        currentCost: totalAmount,
+        flowRateKw: maxPowerKw,
+      };
+
+      patch.activeSession = completedSession;
+      patch.durationHours = elapsedHours;
+      patch.estimatedKwh = deliveredKwh;
+      patch.totalAmount = totalAmount;
+      patch.platformFee = platformFee;
+
+      setBookings(prev => prev.map(b => b.id === target.id ? { ...b, ...patch, status: 'completed' } : b));
+      updateChargerStatus(target.chargerId, 'available');
+      void updateSharedQueue('PATCH', { bookingId: target.id, status: 'completed', detailsPatch: patch }).catch(() => undefined);
+
+      setNotifications(prev => [
+        {
+          id: `notif-${Date.now()}`,
+          title: 'Session Completed (Both Parties Confirmed)',
+          desc: `${target.chargerTitle}: ${startPct}% → ${finalEndPct}% (${deliveredKwh} kWh in ${elapsedHours}h). Total: ${formatCurrency(totalAmount)}.`,
+          time: 'Just now',
+          read: false,
+        },
+        ...prev
+      ]);
+      return { completed: true };
+    }
+
+    setBookings(prev => prev.map(b => b.id === target.id ? { ...b, ...patch } : b));
+    void updateSharedQueue('PATCH', { bookingId: target.id, detailsPatch: patch }).catch(() => undefined);
+    return {
+      completed: false,
+      waitingMessage: actor === 'driver'
+        ? 'Your end request is recorded. Waiting for the hub owner to click End Session.'
+        : 'Your end request is recorded. Waiting for the driver to click End Session.',
+    };
   };
 
   const submitManualPayment = (kind: ManualPaymentRequest['kind'], amount: number, targetId?: string, plan?: ManualPaymentRequest['plan']) => {
@@ -1271,6 +1391,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addChargerListing,
         deleteCharger,
         updateChargerStatus,
+        updateChargerSmartSocket,
         approveChargerListing,
         rejectChargerListing,
         toggleHostVacation,

@@ -107,9 +107,21 @@ export default async function handler(req: any, res: any) {
       console.log(JSON.stringify({ level: 'info', route: '/api/queue', method: 'POST', requestId, bookingId, durationMs: Date.now() - startedAt }));
       return res.status(200).json({ rows });
     } else if (req.method === 'PATCH') {
-      const { bookingId, status } = req.body || {};
-      if (!['confirmed', 'rejected', 'active', 'completed', 'cancelled'].includes(status)) return res.status(400).json({ error: 'Invalid status.' });
-      await sql`UPDATE evio_queue SET status = ${status} WHERE booking_id = ${bookingId} AND (host_id = ${user} OR driver_id = ${user})`;
+      const { bookingId, status, detailsPatch } = req.body || {};
+      if (typeof bookingId !== 'string' || !bookingId) return res.status(400).json({ error: 'Invalid booking.' });
+      if (status !== undefined && !['requested', 'confirmed', 'rejected', 'active', 'completed', 'cancelled'].includes(status)) {
+        return res.status(400).json({ error: 'Invalid status.' });
+      }
+      const patchJson = detailsPatch && typeof detailsPatch === 'object' ? JSON.stringify(detailsPatch) : null;
+      if (status && patchJson) {
+        await sql`UPDATE evio_queue SET status = ${status}, details = evio_queue.details || ${patchJson}::jsonb WHERE booking_id = ${bookingId} AND (host_id = ${user} OR driver_id = ${user})`;
+      } else if (status) {
+        await sql`UPDATE evio_queue SET status = ${status} WHERE booking_id = ${bookingId} AND (host_id = ${user} OR driver_id = ${user})`;
+      } else if (patchJson) {
+        await sql`UPDATE evio_queue SET details = evio_queue.details || ${patchJson}::jsonb WHERE booking_id = ${bookingId} AND (host_id = ${user} OR driver_id = ${user})`;
+      } else {
+        return res.status(400).json({ error: 'Nothing to update.' });
+      }
     } else if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
     const rows = await sql`SELECT booking_id, charger_id, driver_id, host_id, priority, status, created_at, details FROM evio_queue WHERE driver_id = ${user} OR host_id = ${user} OR (status = 'requested' AND charger_id IN (SELECT charger_id FROM evio_queue WHERE driver_id = ${user}))`;
     return res.status(200).json({ rows });

@@ -72,6 +72,8 @@ export interface ChargerListing {
   priceRate: number; // In local currency per unit
   safetyCertificateName?: string;
   safetyCertificateVerified: boolean;
+  smartSocketKey?: string;
+  smartSocketConnected?: boolean;
   schedule: {
     is247: boolean;
     days: string[];
@@ -121,8 +123,20 @@ export interface Booking {
   priorityMember?: boolean;
   rating?: number;
   review?: string;
+  driverBatteryCapacityKwh?: number;
+  driverStartConfirmed?: boolean;
+  driverStartBatteryPct?: number;
+  hostStartConfirmed?: boolean;
+  hostStartBatteryPct?: number;
+  driverEndConfirmed?: boolean;
+  driverEndBatteryPct?: number;
+  hostEndConfirmed?: boolean;
+  hostEndBatteryPct?: number;
   activeSession?: {
     startedAt: string;
+    endedAt?: string;
+    startBatteryPct?: number;
+    endBatteryPct?: number;
     currentKwh: number;
     currentCost: number;
     batteryPercentage: number;

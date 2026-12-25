@@ -21,6 +21,8 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
   onOpenChat,
 }) => {
   const { bookings, formatCurrency, activeBooking, startChargingSession, rateBooking, sharedQueue } = useApp();
+  const [startSocByBooking, setStartSocByBooking] = React.useState<Record<string, string>>({});
+  const [startNoticeByBooking, setStartNoticeByBooking] = React.useState<Record<string, string>>({});
 
   return (
     <div className="space-y-6 font-sans">
@@ -68,19 +70,50 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <label className="text-[11px] font-mono font-bold text-[#0F172A] flex items-center gap-2 bg-white border border-[#CBD5E1] rounded-xl px-3 py-2">
+                <span>Current %</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="e.g. 25"
+                  value={startSocByBooking[b.id] ?? ''}
+                  onChange={e => setStartSocByBooking(prev => ({ ...prev, [b.id]: e.target.value }))}
+                  className="w-16 font-mono text-xs text-[#0F172A] outline-none bg-transparent"
+                />
+              </label>
               <button
-                onClick={() => {
-                  startChargingSession(b.id);
-                  onOpenActiveSession();
+                onClick={async () => {
+                  const raw = startSocByBooking[b.id];
+                  const pct = Number(raw);
+                  if (raw === undefined || raw === '' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+                    setStartNoticeByBooking(prev => ({ ...prev, [b.id]: 'Please enter your current battery percentage (0-100%).' }));
+                    return;
+                  }
+                  const res = await startChargingSession(b.id, pct, 'driver');
+                  if (res.started) {
+                    setStartNoticeByBooking(prev => ({ ...prev, [b.id]: '' }));
+                    onOpenActiveSession();
+                  } else if (res.waitingMessage || res.error) {
+                    setStartNoticeByBooking(prev => ({ ...prev, [b.id]: res.waitingMessage || res.error || '' }));
+                  }
                 }}
-                className="px-5 py-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-mono font-bold text-xs tracking-wider shadow-md shadow-[#16A34A]/25 transition-all flex items-center gap-2 active:scale-98"
+                className="px-5 py-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-mono font-bold text-xs tracking-wider shadow-md shadow-[#16A34A]/25 transition-all flex items-center justify-center gap-2 active:scale-98"
               >
                 <Zap className="w-4 h-4 fill-white" />
-                <span>ARRIVED AT STATION • PLUG IN & START CHARGING</span>
+                <span>{b.driverStartConfirmed && !b.hostStartConfirmed ? 'CHECK / START CHARGING' : 'START CHARGING'}</span>
               </button>
             </div>
           </div>
+          {(startNoticeByBooking[b.id] || (b.driverStartConfirmed && !b.hostStartConfirmed) || (b.hostStartConfirmed && !b.driverStartConfirmed)) && (
+            <p className="mt-3 text-xs font-mono font-bold text-[#B45309] bg-[#FEF3C7] border border-[#FDE68A] rounded-lg px-3 py-2">
+              {startNoticeByBooking[b.id] ||
+                (b.driverStartConfirmed && !b.hostStartConfirmed
+                  ? 'Waiting for Hub Owner: The hub owner has not clicked Start Charging yet.'
+                  : 'Hub Owner is ready! Enter your current battery % and click Start Charging to begin.')}
+            </p>
+          )}
         </div>
       ))}
 
@@ -121,7 +154,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
                 onClick={onOpenActiveSession}
                 className="px-5 py-2.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-mono font-bold text-xs tracking-wider shadow-sm shadow-[#16A34A]/25 transition-all flex items-center gap-1.5"
               >
-                <span>SESSION SIMULATION</span>
+                <span>LIVE SESSION &amp; END</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
