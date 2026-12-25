@@ -68,12 +68,12 @@ export const ActiveSessionModal: React.FC<ActiveSessionModalProps> = ({
           <div className="flex items-center gap-2 mb-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A] animate-pulse"></span>
             <span className="text-xs font-mono font-bold text-[#16A34A] uppercase tracking-wider">
-              ACTIVE CHARGING SESSION • DUAL-CONFIRMED
+              ACTIVE CHARGING
             </span>
           </div>
           <h3 className="text-xl font-bold text-[#0F172A]">{activeBooking.chargerTitle}</h3>
           <p className="text-xs text-[#64748B] font-mono mt-0.5">
-            Host: {activeBooking.hostName} • Vehicle: {activeBooking.driverVehicle} ({activeBooking.driverBatteryCapacityKwh || 40} kWh)
+            {activeBooking.hostName} • {activeBooking.driverVehicle} ({activeBooking.driverBatteryCapacityKwh || 40} kWh)
           </p>
         </div>
 
@@ -102,7 +102,7 @@ export const ActiveSessionModal: React.FC<ActiveSessionModalProps> = ({
             </div>
           </div>
           <p className="text-[11px] font-mono text-[#64748B] mt-3">
-            Started at: {startedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Final energy (kWh) and price are calculated when both Driver and Hub Owner click End Session.
+            Started: {startedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           </p>
         </div>
 

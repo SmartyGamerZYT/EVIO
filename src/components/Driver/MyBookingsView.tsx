@@ -38,13 +38,8 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
         <div className="bg-[#F0F9FF] border-2 border-[#0284C7] rounded-card p-5 relative overflow-hidden shadow-sm">
           <div className="flex items-center gap-3">
             <span className="w-3 h-3 rounded-full bg-[#0284C7] animate-ping"></span>
-            <div>
-              <div className="text-xs font-mono font-bold text-[#0284C7] uppercase tracking-wider">
-                Slot Booking Request Sent to Hub Host
-              </div>
-              <p className="text-xs text-[#0F172A] mt-0.5">
-                Your reservation request is awaiting approval from the Hub Host. Once accepted, your slot and charging session will be activated immediately.
-              </p>
+            <div className="text-xs font-mono font-bold text-[#0284C7] uppercase tracking-wider">
+              Booking Request Pending Hub Approval
             </div>
           </div>
         </div>
@@ -58,15 +53,15 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#16A34A] animate-pulse"></span>
                 <span className="text-xs font-mono font-bold text-[#16A34A] uppercase tracking-wider">
-                  SLOT APPROVED BY HUB HOST • SCHEDULED RESERVATION CONFIRMED
+                  CONFIRMED SLOT
                 </span>
               </div>
               <h3 className="text-xl font-bold text-[#0F172A]">{b.chargerTitle}</h3>
               <p className="text-xs text-[#0F172A] font-mono">
-                Scheduled Charging Window: <strong className="text-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 rounded border border-[#BAE6FD]">{b.startTime}</strong> ({b.durationHours} hrs duration)
+                <strong className="text-[#0284C7] bg-[#E0F2FE] px-2 py-0.5 rounded border border-[#BAE6FD]">{b.startTime}</strong> ({b.durationHours}h)
               </p>
               <p className="text-[11px] text-[#64748B] font-mono mt-0.5">
-                Host: <strong className="text-[#0F172A]">{b.hostName}</strong> • Vehicle: {b.driverVehicle} • Access Notes: Automated boom barrier, PIN: 4829#
+                {b.hostName} • {b.driverVehicle}
               </p>
             </div>
 

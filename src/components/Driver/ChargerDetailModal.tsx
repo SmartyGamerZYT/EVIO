@@ -256,14 +256,12 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
             </div>
             <img src="/icons/evio.svg" alt="EVIO" className="mx-auto mb-4 h-10 w-10 rounded-xl" />
             <p className="text-xs font-bold uppercase tracking-[.2em] text-[#687A32]">{bookingAutoConfirmed ? 'Slot confirmed' : 'Request submitted'}</p>
-            <h3 className="mt-2 text-3xl font-semibold tracking-tight text-[#1C1917]">{bookingAutoConfirmed ? 'You’re on the schedule.' : 'Your request is in.'}</h3>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#625F56]">{bookingAutoConfirmed ? 'The host has auto-confirmed your selected time.' : 'The hub host needs to approve the selected time. You can follow its status in My Sessions.'}</p>
+            <h3 className="mt-2 text-3xl font-semibold tracking-tight text-[#1C1917]">{bookingAutoConfirmed ? 'Slot confirmed' : 'Request sent'}</h3>
             <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-[#D7D1C5] bg-[#F8F6F0] p-4 text-left text-sm">
               <div className="flex justify-between gap-4"><span className="text-[#716E65]">Station</span><strong className="text-right text-[#1C1917]">{charger.title}</strong></div>
               <div className="mt-2 flex justify-between gap-4"><span className="text-[#716E65]">Time</span><strong className="text-right text-[#1C1917]">{confirmedSlotLabel || formattedSlot.startLabel}</strong></div>
               <div className="mt-2 flex justify-between gap-4"><span className="text-[#716E65]">Estimate</span><strong className="text-[#1C1917]">{formatCurrency(totalAmount)}</strong></div>
             </div>
-            <p className="mt-4 text-xs text-[#716E65]">Payment is a local demo simulation. No external payment was processed.</p>
             <button onClick={onBookingSuccess} className="mt-7 inline-flex items-center justify-center rounded-xl bg-[#1C1917] px-6 py-3 font-semibold text-[#F4F1EA] hover:bg-[#302D28]">View my sessions</button>
           </div>
         ) : <div className="grid grid-cols-1 lg:grid-cols-12 max-h-[80vh] overflow-y-auto">
@@ -367,9 +365,7 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
             {/* Location & Access Note */}
             <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2.5 text-xs text-[#64748B]">
               <Info className="w-4 h-4 text-[#0284C7] shrink-0" />
-              <span>
-                <strong>Station Navigation:</strong> Exact address & gate access passcode are displayed upon booking or direct arrival.
-              </span>
+              <span>Exact address &amp; access notes are revealed after confirmation.</span>
             </div>
 
           </div>

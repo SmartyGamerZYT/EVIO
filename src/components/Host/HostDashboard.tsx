@@ -429,7 +429,7 @@ export const HostDashboard: React.FC<HostDashboardProps> = ({ onOpenListingWizar
 
       {/* Grid Telemetry & Power Distribution Chart */}
       <section className="rounded-card border border-[#D7D1C5] bg-white p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Hub analytics</h2><p className="text-xs text-[#64748B]">Based on this hub’s saved bookings. Energy and earnings are estimates.</p></div><button type="button" onClick={() => downloadHubReport(currentUser?.name || 'Hub', myChargers, hostBookings)} className="rounded-lg bg-[#1C1917] px-4 py-2 text-sm font-semibold text-white">Download PDF report</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Hub analytics</h2><button type="button" onClick={() => downloadHubReport(currentUser?.name || 'Hub', myChargers, hostBookings)} className="rounded-lg bg-[#1C1917] px-4 py-2 text-sm font-semibold text-white">Download PDF report</button></div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <article className="rounded-xl border p-3"><p className="text-xs text-[#64748B]">Energy delivered estimate</p><strong className="text-lg">{totalKwh.toFixed(1)} kWh</strong></article>
           <article className="rounded-xl border p-3"><p className="text-xs text-[#64748B]">Host earnings estimate</p><strong className="text-lg">{formatCurrency(totalEarnings)}</strong></article>

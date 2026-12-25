@@ -191,27 +191,23 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
 
         {/* LIVE SMART SOCKET TELEMETRY */}
         <div className="bg-white border border-[#BAE6FD] rounded-xl p-5 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[#0284C7]" />
-                <h3 className="text-sm font-bold text-[#0F172A] font-mono">
-                  Live Smart Socket Telemetry
-                </h3>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                  liveTelemetry?.connected
-                    ? 'bg-[#DCFCE7] text-[#16A34A] border border-[#86EFAC]'
-                    : 'bg-[#F1F5F9] text-[#64748B] border border-[#CBD5E1]'
-                }`}>
-                  {liveTelemetry?.connected ? 'LIVE CONNECTED' : 'NO LIVE SIGNAL'}
-                </span>
-              </div>
-              <p className="text-xs text-[#64748B] font-mono mt-0.5">
-                {charger.smartSocketKey
-                  ? `Paired Smart Socket (${charger.smartSocketKey}) · Live readings refreshed every 10s from database.`
-                  : 'No Smart Socket paired with this charger.'}
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-[#0284C7]" />
+              <h3 className="text-sm font-bold text-[#0F172A] font-mono">
+                Live Smart Socket Telemetry
+              </h3>
+              <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
+                liveTelemetry?.connected
+                  ? 'bg-[#DCFCE7] text-[#16A34A] border border-[#86EFAC]'
+                  : 'bg-[#F1F5F9] text-[#64748B] border border-[#CBD5E1]'
+              }`}>
+                {liveTelemetry?.connected ? 'LIVE' : 'OFFLINE'}
+              </span>
             </div>
+            <span className="text-[11px] font-mono text-[#64748B]">
+              {liveTelemetry?.lastSeen ? new Date(liveTelemetry.lastSeen).toLocaleString() : '—'}
+            </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono text-center">
@@ -246,12 +242,6 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
               </span>
             </div>
           </div>
-
-          <p className="text-[11px] font-mono text-[#64748B]">
-            {liveTelemetry?.lastSeen
-              ? `Last device update: ${new Date(liveTelemetry.lastSeen).toLocaleString()}`
-              : 'Waiting for live telemetry from Smart Socket hardware. No simulated data is shown.'}
-          </p>
         </div>
 
         {/* POWER DELIVERY & ELECTRICAL TELEMETRY GRAPH */}
@@ -261,12 +251,9 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-[#0284C7]" />
                 <h3 className="text-sm font-bold text-[#0F172A] font-mono">
-                  Power Delivery Telemetry Graph ({charger.powerKw} kW Max Rating)
+                  Power Delivery Graph ({charger.powerKw} kW)
                 </h3>
               </div>
-              <p className="text-xs text-[#64748B] font-mono mt-0.5">
-                Saved session readings. Hardware telemetry is not connected.
-              </p>
             </div>
 
             <div className="flex items-center bg-[#F8FAFC] p-1 rounded-xl border border-[#CBD5E1] text-xs font-mono self-start sm:self-auto">
