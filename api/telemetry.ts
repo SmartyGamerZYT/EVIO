@@ -15,7 +15,7 @@ async function requireUser(req: any): Promise<string | null> {
   } catch { return null; }
 }
 
-const CONNECTED_WINDOW_MS = 5 * 60 * 1000; // 5 minutes freshness window
+const CONNECTED_WINDOW_MS = 5 * 60 * 1000;
 
 function formatTelemetryRow(row: any) {
   if (!row) return null;
@@ -24,6 +24,8 @@ function formatTelemetryRow(row: any) {
   return {
     socketKey: row.socket_key,
     chargerId: row.charger_id || null,
+    readyToPair: row.ready_to_pair || null,
+    paired: Boolean(row.paired),
     voltage: row.voltage !== null && row.voltage !== undefined ? Number(row.voltage) : null,
     ampere: row.ampere !== null && row.ampere !== undefined ? Number(row.ampere) : null,
     powerKw: row.power_kw !== null && row.power_kw !== undefined ? Number(row.power_kw) : null,
@@ -45,9 +47,11 @@ export default async function handler(req: any, res: any) {
 
   try {
     await sql`
-      CREATE TABLE IF NOT EXISTS evio_socket_telemetry (
+      CREATE TABLE IF NOT EXISTS socket (
         socket_key TEXT PRIMARY KEY,
         charger_id TEXT,
+        ready_to_pair TEXT,
+        paired BOOLEAN NOT NULL DEFAULT false,
         voltage NUMERIC(10,2),
         ampere NUMERIC(10,2),
         power_kw NUMERIC(10,3),
@@ -59,12 +63,12 @@ export default async function handler(req: any, res: any) {
       )
     `;
 
-    // GET: Read live telemetry for a Smart Socket Key (authenticated user)
+    // GET: Read live telemetry from `socket` table for a Smart Socket Key
     if (req.method === 'GET') {
       const socketKey = typeof req.query?.socketKey === 'string' ? req.query.socketKey.trim() : '';
       if (!socketKey) return res.status(400).json({ error: 'Smart Socket Key is required.' });
 
-      const rows = await sql`SELECT * FROM evio_socket_telemetry WHERE socket_key = ${socketKey} LIMIT 1`;
+      const rows = await sql`SELECT * FROM socket WHERE socket_key = ${socketKey} LIMIT 1`;
       if (!rows.length) {
         return res.status(200).json({ connected: false, telemetry: null });
       }
@@ -82,33 +86,64 @@ export default async function handler(req: any, res: any) {
       : (typeof req.headers['x-socket-key'] === 'string' ? req.headers['x-socket-key'].trim().slice(0, 120) : '');
 
     if (!socketKey) {
-      return res.status(400).json({ connected: false, error: 'Smart Socket Key is required.' });
+      return res.status(400).json({ paired: false, connected: false, error: 'Smart Socket Key is required.' });
     }
 
-    // Action = 'check': Website verifies whether this Smart Socket Key is actively connected
-    if (body.action === 'check') {
+    // 1. Hardware turns ON pairing mode and registers its key in `ready_to_pair`
+    if (body.mode === 'pairing' || body.pairing === true) {
+      const rows = await sql`
+        INSERT INTO socket (socket_key, ready_to_pair, paired, status, last_seen, updated_at)
+        VALUES (${socketKey}, ${socketKey}, false, 'pairing', NOW(), NOW())
+        ON CONFLICT (socket_key) DO UPDATE SET
+          ready_to_pair = ${socketKey},
+          paired = false,
+          status = 'pairing',
+          last_seen = NOW(),
+          updated_at = NOW()
+        RETURNING *
+      `;
+      return res.status(200).json({ ok: true, readyToPair: true, telemetry: formatTelemetryRow(rows[0]) });
+    }
+
+    // 2. Hub Owner clicks "Pair": check if key is in `ready_to_pair`; if so, clear it and mark paired
+    if (body.action === 'pair' || body.action === 'check') {
       const userId = await requireUser(req);
       if (!userId) return res.status(401).json({ error: 'Sign in required.' });
 
-      const rows = await sql`SELECT * FROM evio_socket_telemetry WHERE socket_key = ${socketKey} LIMIT 1`;
+      const rows = await sql`
+        SELECT * FROM socket
+        WHERE socket_key = ${socketKey}
+          AND ready_to_pair = ${socketKey}
+        LIMIT 1
+      `;
       if (!rows.length) {
         return res.status(200).json({
+          paired: false,
           connected: false,
           telemetry: null,
-          message: 'Failed, retry — no live telemetry signal received for this Smart Socket Key.',
+          message: 'Socket is not in pairing mode',
         });
       }
-      const telemetry = formatTelemetryRow(rows[0]);
+
+      const updated = await sql`
+        UPDATE socket
+        SET ready_to_pair = NULL,
+            paired = true,
+            status = 'online',
+            updated_at = NOW()
+        WHERE socket_key = ${socketKey}
+        RETURNING *
+      `;
+      const telemetry = formatTelemetryRow(updated[0]);
       return res.status(200).json({
-        connected: Boolean(telemetry?.connected),
+        paired: true,
+        connected: true,
         telemetry,
-        message: telemetry?.connected
-          ? 'Successfully connected'
-          : 'Failed, retry — Smart Socket is offline or last signal expired.',
+        message: 'Paired successfully',
       });
     }
 
-    // Hardware Smart Socket Telemetry Ingest (device pushes voltage, ampere, powerKw, energyKwh, temperatureC)
+    // 3. Hardware Smart Socket pushes telemetry every 10 seconds with its key
     const voltage = Number.isFinite(Number(body.voltage)) ? Number(body.voltage) : null;
     const ampere = Number.isFinite(Number(body.ampere)) ? Number(body.ampere) : null;
     const powerKw = Number.isFinite(Number(body.powerKw))
@@ -122,18 +157,18 @@ export default async function handler(req: any, res: any) {
       : (ampere !== null && ampere > 0.2 ? 'charging' : 'online');
 
     const rows = await sql`
-      INSERT INTO evio_socket_telemetry (
+      INSERT INTO socket (
         socket_key, charger_id, voltage, ampere, power_kw, energy_kwh, temperature_c, status, last_seen, updated_at
       ) VALUES (
         ${socketKey}, ${chargerId}, ${voltage}, ${ampere}, ${powerKw}, ${energyKwh}, ${temperatureC}, ${status}, NOW(), NOW()
       )
       ON CONFLICT (socket_key) DO UPDATE SET
-        charger_id = COALESCE(EXCLUDED.charger_id, evio_socket_telemetry.charger_id),
-        voltage = COALESCE(EXCLUDED.voltage, evio_socket_telemetry.voltage),
-        ampere = COALESCE(EXCLUDED.ampere, evio_socket_telemetry.ampere),
-        power_kw = COALESCE(EXCLUDED.power_kw, evio_socket_telemetry.power_kw),
-        energy_kwh = COALESCE(EXCLUDED.energy_kwh, evio_socket_telemetry.energy_kwh),
-        temperature_c = COALESCE(EXCLUDED.temperature_c, evio_socket_telemetry.temperature_c),
+        charger_id = COALESCE(EXCLUDED.charger_id, socket.charger_id),
+        voltage = COALESCE(EXCLUDED.voltage, socket.voltage),
+        ampere = COALESCE(EXCLUDED.ampere, socket.ampere),
+        power_kw = COALESCE(EXCLUDED.power_kw, socket.power_kw),
+        energy_kwh = COALESCE(EXCLUDED.energy_kwh, socket.energy_kwh),
+        temperature_c = COALESCE(EXCLUDED.temperature_c, socket.temperature_c),
         status = EXCLUDED.status,
         last_seen = NOW(),
         updated_at = NOW()
@@ -144,6 +179,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ ok: true, connected: true, telemetry });
   } catch (err) {
     console.error('Telemetry API error:', err);
-    return res.status(500).json({ connected: false, error: 'Telemetry service unavailable.' });
+    return res.status(500).json({ paired: false, connected: false, error: 'Telemetry service unavailable.' });
   }
 }

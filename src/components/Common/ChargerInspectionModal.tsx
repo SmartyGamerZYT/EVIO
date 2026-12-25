@@ -51,14 +51,9 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
   onDelete,
   onTogglePause,
 }) => {
-  const { bookings, formatCurrency, updateChargerSmartSocket } = useApp();
+  const { bookings, formatCurrency } = useApp();
   const [timeframe, setTimeframe] = useState<'today' | 'week' | 'month'>('today');
   const [selectedReceiptBooking, setSelectedReceiptBooking] = useState<Booking | null>(null);
-  const [socketKeyInput, setSocketKeyInput] = useState(charger.smartSocketKey || '');
-  const [socketCheckState, setSocketCheckState] = useState<'idle' | 'checking' | 'connected' | 'failed'>(
-    charger.smartSocketConnected ? 'connected' : 'idle'
-  );
-  const [socketCheckMessage, setSocketCheckMessage] = useState('');
   const [liveTelemetry, setLiveTelemetry] = useState<LiveSocketTelemetry | null>(null);
 
   const fetchLiveTelemetry = async (keyToFetch: string) => {
@@ -74,9 +69,6 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
       if (!res.ok) return;
       const data = await res.json();
       setLiveTelemetry(data.telemetry || null);
-      if (data.connected) {
-        setSocketCheckState('connected');
-      }
     } catch {}
   };
 
@@ -86,45 +78,9 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
     void fetchLiveTelemetry(activeKey);
     const timer = window.setInterval(() => {
       void fetchLiveTelemetry(activeKey);
-    }, 5000);
+    }, 10000);
     return () => window.clearInterval(timer);
   }, [charger.id, charger.smartSocketKey]);
-
-  const handleCheckSocket = async () => {
-    const trimmed = socketKeyInput.trim();
-    if (!trimmed) {
-      setSocketCheckState('failed');
-      setSocketCheckMessage('Enter a Smart Socket Key first.');
-      return;
-    }
-    setSocketCheckState('checking');
-    setSocketCheckMessage('');
-    try {
-      const tokenRes = neonAuthClient ? await neonAuthClient.token() : null;
-      const token = tokenRes && !tokenRes.error ? tokenRes.data?.token : null;
-      if (!token) throw new Error('Sign in required.');
-      const res = await fetch('/api/telemetry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'check', socketKey: trimmed }),
-      });
-      const data = await res.json();
-      if (res.ok && data.connected) {
-        setSocketCheckState('connected');
-        setSocketCheckMessage(data.message || 'Successfully connected');
-        setLiveTelemetry(data.telemetry || null);
-        updateChargerSmartSocket(charger.id, trimmed, true);
-      } else {
-        setSocketCheckState('failed');
-        setSocketCheckMessage(data.message || data.error || 'Failed, retry');
-        setLiveTelemetry(data.telemetry || null);
-        updateChargerSmartSocket(charger.id, trimmed, false);
-      }
-    } catch {
-      setSocketCheckState('failed');
-      setSocketCheckMessage('Failed, retry');
-    }
-  };
 
   // Filter sessions specifically for this charger
   const stationBookings = bookings.filter(b => b.chargerId === charger.id);
@@ -251,39 +207,12 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-[#64748B] font-mono mt-0.5">
-                Real-time voltage, ampere, and power pushed from your Smart Socket hardware to <code className="px-1 py-0.5 bg-[#F1F5F9] rounded">/api/telemetry</code>.
+                {charger.smartSocketKey
+                  ? `Paired Smart Socket (${charger.smartSocketKey}) · Live readings refreshed every 10s from database.`
+                  : 'No Smart Socket paired with this charger.'}
               </p>
             </div>
           </div>
-
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              placeholder="Enter Smart Socket Key (SC Key)"
-              value={socketKeyInput}
-              onChange={e => {
-                setSocketKeyInput(e.target.value);
-                setSocketCheckState('idle');
-                setSocketCheckMessage('');
-              }}
-              className="flex-1 px-3.5 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl font-mono text-xs text-[#0F172A] focus:border-[#0284C7] focus:bg-white"
-            />
-            <button
-              type="button"
-              onClick={handleCheckSocket}
-              disabled={socketCheckState === 'checking'}
-              className="px-4 py-2 rounded-xl bg-[#1C1917] hover:bg-[#334155] text-white font-mono text-xs font-bold disabled:opacity-60"
-            >
-              {socketCheckState === 'checking' ? 'Checking…' : 'Check'}
-            </button>
-          </div>
-
-          {socketCheckState === 'connected' && socketCheckMessage && (
-            <p className="text-xs font-mono font-bold text-[#16A34A]">✓ {socketCheckMessage}</p>
-          )}
-          {socketCheckState === 'failed' && (
-            <p className="text-xs font-mono font-bold text-[#DC2626]">✕ {socketCheckMessage || 'Failed, retry'}</p>
-          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono text-center">
             <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">

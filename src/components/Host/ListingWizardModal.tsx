@@ -197,19 +197,19 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
       const res = await fetch('/api/telemetry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'check', socketKey: key }),
+        body: JSON.stringify({ action: 'pair', socketKey: key }),
       });
       const data = await res.json();
-      if (res.ok && data.connected) {
+      if (res.ok && data.paired) {
         setSocketCheckStatus('connected');
-        setSocketCheckMessage(data.message || 'Successfully connected');
+        setSocketCheckMessage(data.message || 'Paired successfully');
       } else {
         setSocketCheckStatus('failed');
-        setSocketCheckMessage(data.message || data.error || 'Failed, retry');
+        setSocketCheckMessage(data.message || data.error || 'Socket is not in pairing mode');
       }
     } catch {
       setSocketCheckStatus('failed');
-      setSocketCheckMessage('Failed, retry');
+      setSocketCheckMessage('Socket is not in pairing mode');
     }
   };
 
@@ -624,17 +624,17 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
                     disabled={socketCheckStatus === 'checking'}
                     className="px-4 py-2.5 rounded-xl bg-[#1C1917] hover:bg-[#334155] text-white font-mono text-xs font-bold disabled:opacity-60"
                   >
-                    {socketCheckStatus === 'checking' ? 'Checking…' : 'Check'}
+                    {socketCheckStatus === 'checking' ? 'Pairing…' : 'Pair'}
                   </button>
                 </div>
                 {socketCheckStatus === 'connected' && (
                   <p className="text-xs font-mono font-bold text-[#16A34A]">
-                    ✓ {socketCheckMessage || 'Successfully connected'}
+                    ✓ {socketCheckMessage || 'Paired successfully'}
                   </p>
                 )}
                 {socketCheckStatus === 'failed' && (
                   <p className="text-xs font-mono font-bold text-[#DC2626]">
-                    ✕ {socketCheckMessage || 'Failed, retry'}
+                    ✕ {socketCheckMessage || 'Socket is not in pairing mode'}
                   </p>
                 )}
               </div>
