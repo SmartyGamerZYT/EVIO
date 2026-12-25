@@ -23,8 +23,9 @@ export const DriverView: React.FC<DriverViewProps> = ({
   onOpenV2V,
   onOpenFranchise,
 }) => {
-  const { chargers, loadSeedChargers, userCoords, setUserCoords, currentUser } = useApp();
+  const { chargers, chargersLoading, userCoords, setUserCoords, currentUser } = useApp();
   const [savedOnly, setSavedOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(12);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('evio_recent_searches') || '[]'); } catch { return []; } });
 
   const [selectedCharger, setSelectedCharger] = useState<ChargerListing | null>(null);
@@ -60,6 +61,16 @@ export const DriverView: React.FC<DriverViewProps> = ({
     viewMode: 'map',
     radiusKm: 25,
   });
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(filters.searchQuery.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [filters.searchQuery]);
+
+  React.useEffect(() => {
+    setVisibleCount(12);
+  }, [debouncedQuery, filters.selectedConnectors, filters.selectedPowerTier, filters.availableOnly, filters.radiusKm, filters.sortBy, savedOnly]);
+
   React.useEffect(() => {
     const query = filters.searchQuery.trim();
     if (!query) return;
@@ -103,8 +114,8 @@ export const DriverView: React.FC<DriverViewProps> = ({
         if (c.listingStatus !== 'live') return false;
         if (distanceBetween(userCoords[0], userCoords[1], c.lat, c.lng) > filters.radiusKm) return false;
 
-        if (filters.searchQuery) {
-          const q = filters.searchQuery.toLowerCase();
+        if (debouncedQuery) {
+          const q = debouncedQuery.toLowerCase();
           const matchTitle = c.title.toLowerCase().includes(q);
           const matchAddr = c.approxAddress.toLowerCase().includes(q);
           if (!matchTitle && !matchAddr) return false;
@@ -140,7 +151,9 @@ export const DriverView: React.FC<DriverViewProps> = ({
         }
         return 0;
       });
-  }, [chargers, filters, userCoords, savedOnly, currentUser?.savedChargerIds]);
+  }, [chargers, filters.selectedConnectors, filters.selectedPowerTier, filters.availableOnly, filters.radiusKm, filters.sortBy, debouncedQuery, userCoords, savedOnly, currentUser?.savedChargerIds]);
+
+  const paginatedChargers = useMemo(() => filteredChargers.slice(0, visibleCount), [filteredChargers, visibleCount]);
 
   return (
     <div className="space-y-5">
@@ -205,23 +218,42 @@ export const DriverView: React.FC<DriverViewProps> = ({
           
           {/* Left Column: 4-Cols Scrollable Results List */}
           <div className="mobile-station-list lg:col-span-5 xl:col-span-4 space-y-4 max-h-[700px] overflow-y-auto pr-1">
-            {filteredChargers.length === 0 ? (
+            {chargersLoading && filteredChargers.length === 0 ? (
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="bg-white border border-[#BAE6FD] rounded-card p-5 space-y-3 animate-pulse">
+                  <div className="h-44 rounded-xl bg-[#E2E8F0]" />
+                  <div className="h-4 w-3/4 rounded bg-[#E2E8F0]" />
+                  <div className="h-3 w-1/2 rounded bg-[#E2E8F0]" />
+                </div>
+              ))
+            ) : filteredChargers.length === 0 ? (
               <div className="bg-white border border-[#BAE6FD] rounded-card p-8 text-center text-xs text-[#64748B] space-y-3 font-mono shadow-sm">
                 <AlertCircle className="w-8 h-8 text-[#0284C7] mx-auto opacity-70" />
                 <p className="font-bold text-[#0F172A] text-sm">0 Stations Active in Radius</p>
                 <p className="font-sans text-[11px] leading-relaxed">No charging stations were found nearby. Try a wider search radius or another location.</p>
               </div>
             ) : (
-              filteredChargers.map(charger => (
-                <ChargerCard
-                  key={charger.id}
-                  charger={charger}
-                  isSelected={selectedCharger?.id === charger.id}
-                  onSelect={chg => setSelectedCharger(chg)}
-                  onBook={chg => setBookingModalCharger(chg)}
-                  distanceKm={Number((Math.sqrt(Math.pow(charger.lat - userCoords[0], 2) + Math.pow(charger.lng - userCoords[1], 2)) * 111).toFixed(1))}
-                />
-              ))
+              <>
+                {paginatedChargers.map(charger => (
+                  <ChargerCard
+                    key={charger.id}
+                    charger={charger}
+                    isSelected={selectedCharger?.id === charger.id}
+                    onSelect={chg => setSelectedCharger(chg)}
+                    onBook={chg => setBookingModalCharger(chg)}
+                    distanceKm={Number((Math.sqrt(Math.pow(charger.lat - userCoords[0], 2) + Math.pow(charger.lng - userCoords[1], 2)) * 111).toFixed(1))}
+                  />
+                ))}
+                {visibleCount < filteredChargers.length && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(c => c + 12)}
+                    className="w-full py-2.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-mono font-bold text-[#0F172A] hover:border-[#0284C7]"
+                  >
+                    Load more stations ({filteredChargers.length - visibleCount} remaining)
+                  </button>
+                )}
+              </>
             )}
           </div>
 
@@ -240,20 +272,41 @@ export const DriverView: React.FC<DriverViewProps> = ({
       ) : (
         /* List View */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredChargers.length === 0 ? (
+          {chargersLoading && filteredChargers.length === 0 ? (
+            Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="bg-white border border-[#BAE6FD] rounded-card p-5 space-y-3 animate-pulse">
+                <div className="h-44 rounded-xl bg-[#E2E8F0]" />
+                <div className="h-4 w-3/4 rounded bg-[#E2E8F0]" />
+                <div className="h-3 w-1/2 rounded bg-[#E2E8F0]" />
+              </div>
+            ))
+          ) : filteredChargers.length === 0 ? (
             <div className="col-span-3 bg-white border border-[#BAE6FD] rounded-card p-12 text-center text-xs text-[#64748B] font-mono shadow-sm">
               0 charging stations registered.
             </div>
           ) : (
-            filteredChargers.map(charger => (
-              <ChargerCard
-                key={charger.id}
-                charger={charger}
-                isSelected={selectedCharger?.id === charger.id}
-                onSelect={chg => setSelectedCharger(chg)}
-                onBook={chg => setBookingModalCharger(chg)}
-              />
-            ))
+            <>
+              {paginatedChargers.map(charger => (
+                <ChargerCard
+                  key={charger.id}
+                  charger={charger}
+                  isSelected={selectedCharger?.id === charger.id}
+                  onSelect={chg => setSelectedCharger(chg)}
+                  onBook={chg => setBookingModalCharger(chg)}
+                />
+              ))}
+              {visibleCount < filteredChargers.length && (
+                <div className="col-span-full flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(c => c + 12)}
+                    className="px-6 py-2.5 rounded-xl border border-[#CBD5E1] bg-white text-xs font-mono font-bold text-[#0F172A] hover:border-[#0284C7]"
+                  >
+                    Load more stations ({filteredChargers.length - visibleCount} remaining)
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

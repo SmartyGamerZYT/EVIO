@@ -52,7 +52,7 @@ const MainApp: React.FC = () => {
     }
   }, [role]);
 
-  if (infoPage === 'about' || infoPage === 'contact') return <InfoPage page={infoPage} />;
+  if (infoPage === 'about' || infoPage === 'contact' || infoPage === 'terms' || infoPage === 'privacy') return <InfoPage page={infoPage} />;
 
   // If no user is logged in, show AuthScreen directly in installed app mode, or LandingPage on web
   if (!currentUser) {
@@ -184,6 +184,8 @@ const MainApp: React.FC = () => {
           </a>
           <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href="/?page=about" className="transition-colors hover:text-[#1C1917]">About us</a>
+            <a href="/?page=terms" className="transition-colors hover:text-[#1C1917]">Terms &amp; Conditions</a>
+            <a href="/?page=privacy" className="transition-colors hover:text-[#1C1917]">Privacy Policy</a>
             <a href="/?page=contact" className="transition-colors hover:text-[#1C1917]">Contact us</a>
           </nav>
           <span className="text-xs">© {new Date().getFullYear()} EVIO. All rights reserved.</span>

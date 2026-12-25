@@ -75,30 +75,40 @@ export default async function handler(req: any, res: any) {
 
     for (const collection of collections) {
       const records = body.records[collection];
-      if (!Array.isArray(records)) continue;
-      for (const record of records) {
-        if (!record || typeof record.id !== 'string' || record.id.length > 200) continue;
-        // Skip third-party public Open Charge Map stations so they don't bloat the database
-        if (collection === 'chargers' && record.isPublicStation) continue;
+      if (!Array.isArray(records) || records.length === 0) continue;
+      const validRecords = records.filter(
+        (record: any) =>
+          record &&
+          typeof record.id === 'string' &&
+          record.id.length > 0 &&
+          record.id.length <= 200 &&
+          !(collection === 'chargers' && record.isPublicStation)
+      );
+      if (validRecords.length === 0) continue;
 
-        if (isAdmin && adminEditableCollections.has(collection)) {
-          await sql`
-            INSERT INTO evio_records (collection, record_id, owner_id, record, updated_at)
-            VALUES (${collection}, ${record.id}, ${userId}, ${JSON.stringify(record)}::jsonb, NOW())
-            ON CONFLICT (collection, record_id) DO UPDATE SET
-              record = EXCLUDED.record,
-              updated_at = NOW()
-          `;
-        } else {
-          await sql`
-            INSERT INTO evio_records (collection, record_id, owner_id, record, updated_at)
-            VALUES (${collection}, ${record.id}, ${userId}, ${JSON.stringify(record)}::jsonb, NOW())
-            ON CONFLICT (collection, record_id) DO UPDATE SET
-              record = EXCLUDED.record,
-              updated_at = NOW()
-            WHERE evio_records.owner_id = ${userId}
-          `;
-        }
+      const recordIds = validRecords.map((r: any) => r.id);
+      const recordPayloads = validRecords.map((r: any) => JSON.stringify(r));
+
+      // Single batched UNNEST upsert per collection (eliminates N+1 queries)
+      if (isAdmin && adminEditableCollections.has(collection)) {
+        await sql`
+          INSERT INTO evio_records (collection, record_id, owner_id, record, updated_at)
+          SELECT ${collection}, u.id, ${userId}, u.payload::jsonb, NOW()
+          FROM UNNEST(${recordIds}::text[], ${recordPayloads}::text[]) AS u(id, payload)
+          ON CONFLICT (collection, record_id) DO UPDATE SET
+            record = EXCLUDED.record,
+            updated_at = NOW()
+        `;
+      } else {
+        await sql`
+          INSERT INTO evio_records (collection, record_id, owner_id, record, updated_at)
+          SELECT ${collection}, u.id, ${userId}, u.payload::jsonb, NOW()
+          FROM UNNEST(${recordIds}::text[], ${recordPayloads}::text[]) AS u(id, payload)
+          ON CONFLICT (collection, record_id) DO UPDATE SET
+            record = EXCLUDED.record,
+            updated_at = NOW()
+          WHERE evio_records.owner_id = ${userId}
+        `;
       }
     }
     return res.status(200).json({ ok: true });

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ConnectorType, PowerTier, PricingType, LocationPremiseType } from '../../types';
+import { convertFileToWebP } from '../../utils/imageUtils';
 
 interface ListingWizardModalProps {
   onClose: () => void;
@@ -142,13 +143,9 @@ export const ListingWizardModal: React.FC<ListingWizardModalProps> = ({ onClose,
     const files = e.target.files;
     if (!files || files.length === 0) return;
     Array.from(files).forEach(file => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setPhotos(prev => [...prev, reader.result as string]);
-        }
-      };
-      reader.readAsDataURL(file);
+      void convertFileToWebP(file, 1200, 0.82)
+        .then(webp => setPhotos(prev => [...prev, webp]))
+        .catch(() => undefined);
     });
   };
 

@@ -54,6 +54,8 @@ export const ChargerCard: React.FC<ChargerCardProps> = ({
           <img 
             src={charger.photos[0] || '/icons/charger-placeholder.svg'} 
             alt={charger.title} 
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
             onError={event => { event.currentTarget.src = '/icons/charger-placeholder.svg'; }}
           />

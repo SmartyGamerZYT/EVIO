@@ -37,6 +37,7 @@ interface AppContextType {
   setCurrency: (c: Currency) => void;
   formatCurrency: (amount: number) => string;
   chargers: ChargerListing[];
+  chargersLoading: boolean;
   loadSeedChargers: () => void;
   clearAllChargers: () => void;
   addChargerListing: (newCharger: Omit<ChargerListing, 'id' | 'createdAt' | 'status' | 'listingStatus'>) => ChargerListing;
@@ -166,6 +167,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('evio_chargers');
     return [];
   });
+  const [chargersLoading, setChargersLoading] = useState<boolean>(true);
 
   const [onlineDrivers, setOnlineDrivers] = useState<ActiveOnlineDriver[]>(() => {
     localStorage.removeItem('evio_online_drivers_pool');
@@ -241,10 +243,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => { active = false; window.clearInterval(timer); };
   }, [currentUser?.id]);
 
-  const updateSharedQueue = async (method: 'POST' | 'PATCH', body: object) => {
+  const updateSharedQueue = async (method: 'POST' | 'PATCH', body: any) => {
     const token = await getCloudToken();
     if (!token) return;
-    const response = await fetch('/api/queue', { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+    if (method === 'POST' && typeof body?.bookingId === 'string') {
+      headers['Idempotency-Key'] = `queue-${body.bookingId}`;
+    }
+    const response = await fetch('/api/queue', { method, headers, body: JSON.stringify(body) });
     if (!response.ok) throw new Error('Shared queue update failed');
     const { rows } = await response.json();
     if (Array.isArray(rows)) setSharedQueue(rows);
@@ -410,6 +416,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Open Charge Map real-time public stations integration using API Key
   useEffect(() => {
     let isMounted = true;
+    setChargersLoading(true);
 
     // Fetch around user's active coordinates
     fetchOpenChargeMapStations(userCoords[0], userCoords[1], 50).then(ocmStations => {
@@ -421,7 +428,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const merged = [...prev, ...newStations];
         return merged;
       });
-    }).catch(err => console.warn('Open Charge Map sync warning:', err));
+    }).catch(err => console.warn('Open Charge Map sync warning:', err))
+      .finally(() => { if (isMounted) setChargersLoading(false); });
 
     return () => {
       isMounted = false;
@@ -1257,6 +1265,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrency,
         formatCurrency,
         chargers,
+        chargersLoading,
         loadSeedChargers,
         clearAllChargers,
         addChargerListing,

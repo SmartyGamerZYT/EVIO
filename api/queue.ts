@@ -16,14 +16,28 @@ async function requireUser(req: any): Promise<string | null> {
 }
 
 const ACTIVE_STATUSES = ['requested', 'confirmed', 'active'];
+const queueRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 export default async function handler(req: any, res: any) {
+  const startedAt = Date.now();
+  const requestId = String(req.headers['x-request-id'] || crypto.randomUUID());
+  res.setHeader('X-Request-Id', requestId);
   const user = await requireUser(req);
   if (!user) return res.status(401).json({ error: 'Sign in required.' });
+  const now = Date.now();
+  const bucket = queueRateBuckets.get(user);
+  if (bucket && bucket.resetAt > now && bucket.count >= 120) {
+    res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
+    return res.status(429).json({ error: 'Too many queue requests.' });
+  }
+  if (!bucket || bucket.resetAt <= now) queueRateBuckets.set(user, { count: 1, resetAt: now + 60_000 });
+  else bucket.count += 1;
+
   if (!process.env.DATABASE_URL) return res.status(503).json({ error: 'Database unavailable.' });
   const sql = neon(process.env.DATABASE_URL);
   try {
     await sql`CREATE TABLE IF NOT EXISTS evio_queue (booking_id TEXT PRIMARY KEY, charger_id TEXT NOT NULL, driver_id TEXT NOT NULL, host_id TEXT NOT NULL, priority BOOLEAN NOT NULL DEFAULT false, status TEXT NOT NULL DEFAULT 'requested', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), details JSONB NOT NULL DEFAULT '{}'::jsonb)`;
+    await sql`CREATE TABLE IF NOT EXISTS evio_idempotency (key TEXT PRIMARY KEY, user_id TEXT NOT NULL, response JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
 
     if (req.method === 'GET' && typeof req.query?.chargerId === 'string' && req.query.chargerId.trim()) {
       const chargerId = req.query.chargerId.trim();
@@ -47,6 +61,15 @@ export default async function handler(req: any, res: any) {
     }
 
     if (req.method === 'POST') {
+      const idempotencyKey = typeof req.headers['idempotency-key'] === 'string' ? req.headers['idempotency-key'].trim().slice(0, 128) : '';
+      if (idempotencyKey) {
+        const prior = await sql`SELECT response FROM evio_idempotency WHERE key = ${idempotencyKey} AND user_id = ${user} LIMIT 1`;
+        if (prior.length) {
+          res.setHeader('X-Idempotent-Replay', 'true');
+          res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
+          return res.status(200).json(prior[0].response);
+        }
+      }
       const { bookingId, chargerId, hostId, priority, details } = req.body || {};
       if (![bookingId, chargerId, hostId].every(v => typeof v === 'string' && v.length > 0 && v.length < 200)) return res.status(400).json({ error: 'Invalid booking.' });
 
@@ -76,6 +99,13 @@ export default async function handler(req: any, res: any) {
       }
 
       await sql`INSERT INTO evio_queue (booking_id, charger_id, driver_id, host_id, priority, details) VALUES (${bookingId}, ${chargerId}, ${user}, ${hostId}, ${Boolean(priority)}, ${JSON.stringify(details || {})}::jsonb) ON CONFLICT (booking_id) DO NOTHING`;
+      const rows = await sql`SELECT booking_id, charger_id, driver_id, host_id, priority, status, created_at, details FROM evio_queue WHERE driver_id = ${user} OR host_id = ${user} OR (status = 'requested' AND charger_id IN (SELECT charger_id FROM evio_queue WHERE driver_id = ${user}))`;
+      if (idempotencyKey) {
+        await sql`INSERT INTO evio_idempotency (key, user_id, response) VALUES (${idempotencyKey}, ${user}, ${JSON.stringify({ rows })}::jsonb) ON CONFLICT (key) DO NOTHING`;
+      }
+      res.setHeader('Server-Timing', `total;dur=${Date.now() - startedAt}`);
+      console.log(JSON.stringify({ level: 'info', route: '/api/queue', method: 'POST', requestId, bookingId, durationMs: Date.now() - startedAt }));
+      return res.status(200).json({ rows });
     } else if (req.method === 'PATCH') {
       const { bookingId, status } = req.body || {};
       if (!['confirmed', 'rejected', 'active', 'completed', 'cancelled'].includes(status)) return res.status(400).json({ error: 'Invalid status.' });

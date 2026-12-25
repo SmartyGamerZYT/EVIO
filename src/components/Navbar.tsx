@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ThemeToggle } from './ThemeToggle';
+import { convertFileToWebP } from '../utils/imageUtils';
 
 interface NavbarProps {
   currentTab: 'driver' | 'bookings' | 'host' | 'admin' | 'journey';
@@ -344,7 +345,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <form className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl space-y-4" onSubmit={e => { e.preventDefault(); loginUser({ ...currentUser, name: profileName.trim() || currentUser.name, phone: profilePhone.trim(), avatar: profileAvatar || currentUser.avatar }); if (profileSubscriptionTier !== 'none' && profileSubscriptionTier !== currentUser.subscriptionTier) submitManualPayment('subscription', profileSubscriptionTier === 'monthly' ? 299 : profileSubscriptionTier === 'quarterly' ? 799 : 3299, undefined, profileSubscriptionTier); setShowProfileEditor(false); }}>
             <h2 className="text-lg font-bold text-slate-900">Edit your profile</h2>
             <label className="block text-xs font-semibold text-slate-600">Profile photo
-              <input type="file" accept="image/*" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 2 * 1024 * 1024) { alert('Choose an image smaller than 2 MB.'); return; } const reader = new FileReader(); reader.onload = () => setProfileAvatar(String(reader.result)); reader.readAsDataURL(file); }} />
+              <input type="file" accept="image/*" className="mt-2 block w-full text-xs" onChange={e => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 4 * 1024 * 1024) { alert('Choose an image smaller than 4 MB.'); return; } void convertFileToWebP(file, 512, 0.82).then(setProfileAvatar); }} />
             </label>
             {profileAvatar && <img src={profileAvatar} alt="Profile preview" className="w-20 h-20 rounded-full object-cover" />}
             <label className="block text-xs font-semibold text-slate-600">Name<input value={profileName} onChange={e => setProfileName(e.target.value)} maxLength={80} className="mt-1 w-full rounded-lg border p-2 text-sm" /></label>
