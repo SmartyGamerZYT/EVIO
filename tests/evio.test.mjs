@@ -24,10 +24,10 @@ test('slot overlap allows back-to-back non-overlapping booking', () => {
 
 // 2. API auth guard integration test against handlers
 test('profile, shared-state, queue, and telemetry handlers reject unauthenticated GET requests with 401', async () => {
-  const profileMod = await import('../api/profile.ts');
-  const sharedMod = await import('../api/shared-state.ts');
-  const queueMod = await import('../api/queue.ts');
-  const telemetryMod = await import('../api/telemetry.ts');
+  const profileMod = await import('../backend/profile.ts');
+  const sharedMod = await import('../backend/shared-state.ts');
+  const queueMod = await import('../backend/queue.ts');
+  const telemetryMod = await import('../backend/telemetry.ts');
 
   for (const mod of [profileMod, sharedMod, queueMod, telemetryMod]) {
     let statusCode = 0;

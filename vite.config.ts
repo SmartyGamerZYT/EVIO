@@ -7,10 +7,16 @@ export default defineConfig(({ mode }) => {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
   const siteUrl = (env.VITE_SITE_URL || (host ? `https://${host}` : 'http://localhost:3000')).replace(/\/$/, '')
   return {
-  plugins: [react(), { name: 'evio-social-preview', transformIndexHtml: html => html.replaceAll('__EVIO_SITE_URL__', siteUrl) }],
-  server: {
-    port: 3000,
-    open: false
-  }
+    root: 'frontend',
+    envDir: '..',
+    plugins: [react(), { name: 'evio-social-preview', transformIndexHtml: html => html.replaceAll('__EVIO_SITE_URL__', siteUrl) }],
+    build: {
+      outDir: '../dist',
+      emptyOutDir: true,
+    },
+    server: {
+      port: 3000,
+      open: false,
+    },
   }
 })

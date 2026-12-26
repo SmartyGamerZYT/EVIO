@@ -45,7 +45,16 @@ EVIO is a full-stack EV charging marketplace and hub-management web & progressiv
 
 ```text
 EVIO/
-├── api/                     # Vercel Serverless backend endpoints
+├── frontend/                # React + TypeScript + Vite frontend
+│   ├── index.html
+│   ├── public/              # Static icons, manifest, share assets
+│   └── src/
+│       ├── components/      # Auth, Driver, Host, Supervisor, Map, Common, InfoPages
+│       ├── context/         # AppContext.tsx (auth, cloud sync, bookings, sessions)
+│       ├── services/        # neonAuth.ts, aiService.ts, openChargeMapService.ts
+│       ├── types/           # TypeScript domain models
+│       └── utils/           # imageUtils.ts (WebP), slotUtils.ts, hubReport.ts
+├── backend/                 # Serverless backend handlers
 │   ├── ai.ts                # Authenticated AI assistant (Gemini + Groq fallback)
 │   ├── mapillary.ts         # Nearby street-level imagery lookup
 │   ├── profile.ts           # User profile, role persistence & admin payment credits
@@ -53,15 +62,9 @@ EVIO/
 │   ├── shared-state.ts      # Batched UNNEST Postgres sync & RBAC records API
 │   ├── stations.ts          # OCM + CSV station lookup with Redis cache & circuit breaker
 │   └── telemetry.ts         # Smart Socket pairing (`ready_to_pair`) & live telemetry
-├── src/                     # React + TypeScript frontend
-│   ├── components/          # Auth, Driver, Host, Supervisor, Map, Common, InfoPages
-│   ├── context/             # AppContext.tsx (auth, cloud sync, bookings, sessions)
-│   ├── services/            # neonAuth.ts, aiService.ts, openChargeMapService.ts
-│   ├── types/               # TypeScript domain models
-│   └── utils/               # imageUtils.ts (WebP), slotUtils.ts, hubReport.ts
+├── api/                     # Vercel serverless entrypoints re-exporting backend/
 ├── Document/                # Project documentation (PRD, workflow, design spec)
 ├── data/                    # charging_stations.csv dataset
-├── public/                  # Static icons, manifest, share assets
 ├── scripts/                 # Utility scripts
 └── tests/                   # Integration tests (`tests/evio.test.mjs`)
 ```
