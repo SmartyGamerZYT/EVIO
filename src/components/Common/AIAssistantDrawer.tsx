@@ -100,8 +100,8 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({ onClose })
 
         {loading && (
           <div className="p-3 rounded-xl bg-[#F0F9FF] border border-[#BAE6FD] text-xs text-[#0284C7] font-mono flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#0284C7] animate-ping"></span>
-            <span>Querying OpenRouter neural model...</span>
+            <span className="w-2 h-2 rounded-full bg-[#0284C7] animate-pulse"></span>
+            <span>Thinking…</span>
           </div>
         )}
       </div>

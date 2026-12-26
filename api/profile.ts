@@ -129,7 +129,12 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ profile: rowToProfile(rows[0], auth.email) });
     }
 
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    let body: any = {};
+    try {
+      body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    } catch {
+      return res.status(400).json({ error: 'Invalid JSON request.' });
+    }
 
     if (req.method === 'POST') {
       // Admin action: credit approved manual payment (wallet top-up or subscription) to target user

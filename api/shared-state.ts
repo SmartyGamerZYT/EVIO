@@ -55,7 +55,9 @@ export default async function handler(req: any, res: any) {
     }
 
     if (req.method === 'DELETE') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+      let body: any = {};
+      try { body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); }
+      catch { return res.status(400).json({ error: 'Invalid JSON request.' }); }
       const collection = typeof body.collection === 'string' ? body.collection : '';
       const recordId = typeof body.recordId === 'string' ? body.recordId : '';
       if (!collections.includes(collection) || !recordId) return res.status(400).json({ error: 'Invalid delete request.' });
@@ -70,7 +72,9 @@ export default async function handler(req: any, res: any) {
     if (req.method !== 'PUT') return res.status(405).json({ error: 'Method not allowed.' });
     const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
     if (Buffer.byteLength(raw, 'utf8') > limit) return res.status(413).json({ error: 'Payload too large.' });
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+    let body: any = {};
+    try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; }
+    catch { return res.status(400).json({ error: 'Invalid JSON request.' }); }
     if (!body?.records || typeof body.records !== 'object') return res.status(400).json({ error: 'Invalid records.' });
 
     for (const collection of collections) {

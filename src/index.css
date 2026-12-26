@@ -322,3 +322,19 @@ html[data-theme="dark"] .evio-landing .landing-plan-card, html[data-theme="dark"
   .mobile-discovery-map { grid-row: 1; min-height: 45vh !important; }
   .mobile-station-list { max-height: none !important; overflow: visible !important; }
 }
+
+/* Accessible keyboard focus ring & safe-area polish for standalone app */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #0284C7;
+  outline-offset: 2px;
+}
+
+@media (display-mode: standalone) {
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.rounded-card {
+  border-radius: 1rem;
+}

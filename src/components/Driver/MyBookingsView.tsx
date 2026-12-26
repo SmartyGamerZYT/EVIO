@@ -37,7 +37,7 @@ export const MyBookingsView: React.FC<MyBookingsViewProps> = ({
       {bookings.some(b => b.status === 'requested') && (
         <div className="bg-[#F0F9FF] border-2 border-[#0284C7] rounded-card p-5 relative overflow-hidden shadow-sm">
           <div className="flex items-center gap-3">
-            <span className="w-3 h-3 rounded-full bg-[#0284C7] animate-ping"></span>
+            <span className="w-2.5 h-2.5 rounded-full bg-[#0284C7] animate-pulse"></span>
             <div className="text-xs font-mono font-bold text-[#0284C7] uppercase tracking-wider">
               Booking Request Pending Hub Approval
             </div>

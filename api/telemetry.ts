@@ -80,7 +80,9 @@ export default async function handler(req: any, res: any) {
       return res.status(405).json({ error: 'Method not allowed.' });
     }
 
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    let body: any = {};
+    try { body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); }
+    catch { return res.status(400).json({ paired: false, connected: false, error: 'Invalid JSON request.' }); }
     const socketKey = typeof body.socketKey === 'string'
       ? body.socketKey.trim().slice(0, 120)
       : (typeof req.headers['x-socket-key'] === 'string' ? req.headers['x-socket-key'].trim().slice(0, 120) : '');

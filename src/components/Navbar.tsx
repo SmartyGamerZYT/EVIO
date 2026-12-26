@@ -240,6 +240,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Chat */}
           <button
+            type="button"
+            aria-label="Open messages"
             onClick={onOpenChat}
             className="p-2 rounded-xl bg-white border border-[#CBD5E1] text-[#64748B] hover:text-[#0284C7] hover:border-[#0284C7] transition-all shadow-xs"
             title="Messages"
@@ -250,6 +252,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Notifications Bell */}
           <div className="relative">
             <button
+              type="button"
+              aria-label="Open notifications"
               onClick={() => {
                 setShowNotifications(!showNotifications);
                 if (!showNotifications) markNotificationsAsRead();

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { X, Send, ShieldCheck, Zap } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, Send } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 interface ChatDrawerProps {
@@ -20,13 +21,12 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ onClose }) => {
   };
 
   const quickMessages = [
-    'Approaching the station security gate.',
-    'Plugged in to the 22kW charging port.',
+    'Approaching the station gate.',
+    'Arrived at the charging bay.',
     'Session completed. Clearing the bay now.',
-    'Confirmed gate access code 4829#.'
   ];
 
-  return (
+  const drawer = (
     <div className="fixed inset-0 z-[9999] bg-black/40 backdrop-blur-xs flex justify-end">
       <div className="fixed inset-0" onClick={onClose} />
       <div className="relative z-10 w-full sm:w-96 h-full bg-white border-l border-[#BAE6FD] shadow-2xl flex flex-col justify-between font-sans">
@@ -41,6 +41,8 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ onClose }) => {
         </div>
 
         <button
+          type="button"
+          aria-label="Close messages"
           onClick={onClose}
           className="w-8 h-8 rounded-full bg-white border border-[#CBD5E1] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] shadow-xs"
         >
@@ -115,6 +117,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ onClose }) => {
           />
           <button
             type="submit"
+            aria-label="Send message"
             className="p-2 bg-[#0284C7] hover:bg-[#0369A1] text-white rounded-xl font-bold shadow-xs"
           >
             <Send className="w-4 h-4" />
@@ -126,4 +129,6 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({ onClose }) => {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(drawer, document.body) : drawer;
 };

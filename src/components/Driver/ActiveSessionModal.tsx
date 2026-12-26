@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Zap,
@@ -54,10 +55,12 @@ export const ActiveSessionModal: React.FC<ActiveSessionModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 font-sans">
-      <div className="bg-white border border-[#BAE6FD] rounded-card w-full max-w-xl p-6 shadow-2xl relative space-y-5 max-h-[92vh] overflow-y-auto">
+  const modal = (
+    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-md flex items-center justify-center p-4 font-sans" onClick={onClose}>
+      <div className="bg-white border border-[#BAE6FD] rounded-card w-full max-w-xl p-6 shadow-2xl relative space-y-5 max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <button
+          type="button"
+          aria-label="Close active session modal"
           onClick={onClose}
           className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white border border-[#CBD5E1] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] shadow-xs"
         >
@@ -180,4 +183,6 @@ export const ActiveSessionModal: React.FC<ActiveSessionModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };

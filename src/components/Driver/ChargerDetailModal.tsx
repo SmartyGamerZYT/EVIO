@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, 
   Zap, 
@@ -208,9 +209,9 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in font-sans">
-      <div className="bg-white rounded-2xl border border-[#BAE6FD] max-w-4xl w-full overflow-hidden shadow-2xl my-auto">
+  const modal = (
+    <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 font-sans" onClick={onClose}>
+      <div className="bg-white rounded-2xl border border-[#BAE6FD] max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
         
         {/* Modal Header */}
         <div className="p-4 sm:p-5 border-b border-[#BAE6FD] bg-[#F8FAFC] flex items-center justify-between">
@@ -671,4 +672,6 @@ export const ChargerDetailModal: React.FC<ChargerDetailModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 };
