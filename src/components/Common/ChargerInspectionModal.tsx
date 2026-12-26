@@ -51,10 +51,15 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
   onDelete,
   onTogglePause,
 }) => {
-  const { bookings, formatCurrency } = useApp();
+  const { bookings, formatCurrency, updateChargerSmartSocket } = useApp();
   const [timeframe, setTimeframe] = useState<'today' | 'week' | 'month'>('today');
   const [selectedReceiptBooking, setSelectedReceiptBooking] = useState<Booking | null>(null);
   const [liveTelemetry, setLiveTelemetry] = useState<LiveSocketTelemetry | null>(null);
+  const [activeSocketKey, setActiveSocketKey] = useState(charger.smartSocketKey || '');
+  const [showPairDevice, setShowPairDevice] = useState(false);
+  const [newSocketKeyInput, setNewSocketKeyInput] = useState('');
+  const [pairStatus, setPairStatus] = useState<'idle' | 'pairing' | 'paired' | 'failed'>('idle');
+  const [pairMessage, setPairMessage] = useState('');
 
   const fetchLiveTelemetry = async (keyToFetch: string) => {
     const trimmed = keyToFetch.trim();
@@ -73,14 +78,51 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
   };
 
   useEffect(() => {
-    const activeKey = charger.smartSocketKey?.trim();
-    if (!activeKey) return;
-    void fetchLiveTelemetry(activeKey);
+    const key = activeSocketKey.trim();
+    if (!key) return;
+    void fetchLiveTelemetry(key);
     const timer = window.setInterval(() => {
-      void fetchLiveTelemetry(activeKey);
+      void fetchLiveTelemetry(key);
     }, 10000);
     return () => window.clearInterval(timer);
-  }, [charger.id, charger.smartSocketKey]);
+  }, [charger.id, activeSocketKey]);
+
+  const handlePairNewDevice = async () => {
+    const trimmed = newSocketKeyInput.trim();
+    if (!trimmed) {
+      setPairStatus('failed');
+      setPairMessage('Enter a Smart Socket Key.');
+      return;
+    }
+    setPairStatus('pairing');
+    setPairMessage('');
+    try {
+      const tokenRes = neonAuthClient ? await neonAuthClient.token() : null;
+      const token = tokenRes && !tokenRes.error ? tokenRes.data?.token : null;
+      if (!token) throw new Error('Sign in required.');
+      const res = await fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'pair', socketKey: trimmed }),
+      });
+      const data = await res.json();
+      if (res.ok && data.paired) {
+        setPairStatus('paired');
+        setPairMessage(data.message || 'Paired successfully');
+        setActiveSocketKey(trimmed);
+        setLiveTelemetry(data.telemetry || null);
+        updateChargerSmartSocket(charger.id, trimmed, true);
+        setNewSocketKeyInput('');
+        setShowPairDevice(false);
+      } else {
+        setPairStatus('failed');
+        setPairMessage(data.message || data.error || 'Socket is not in pairing mode');
+      }
+    } catch {
+      setPairStatus('failed');
+      setPairMessage('Socket is not in pairing mode');
+    }
+  };
 
   // Filter sessions specifically for this charger
   const stationBookings = bookings.filter(b => b.chargerId === charger.id);
@@ -205,10 +247,53 @@ export const ChargerInspectionModal: React.FC<ChargerInspectionModalProps> = ({
                 {liveTelemetry?.connected ? 'LIVE' : 'OFFLINE'}
               </span>
             </div>
-            <span className="text-[11px] font-mono text-[#64748B]">
-              {liveTelemetry?.lastSeen ? new Date(liveTelemetry.lastSeen).toLocaleString() : '—'}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] font-mono text-[#64748B]">
+                {liveTelemetry?.lastSeen ? new Date(liveTelemetry.lastSeen).toLocaleString() : '—'}
+              </span>
+              {!isSupervisor && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPairDevice(!showPairDevice);
+                    setPairStatus('idle');
+                    setPairMessage('');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#1C1917] hover:bg-[#334155] text-white font-mono text-[11px] font-bold"
+                >
+                  Pair device
+                </button>
+              )}
+            </div>
           </div>
+
+          {showPairDevice && !isSupervisor && (
+            <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] space-y-2">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Enter new Smart Socket Key"
+                  value={newSocketKeyInput}
+                  onChange={e => { setNewSocketKeyInput(e.target.value); setPairStatus('idle'); setPairMessage(''); }}
+                  className="flex-1 px-3 py-2 bg-white border border-[#CBD5E1] rounded-lg font-mono text-xs text-[#0F172A]"
+                />
+                <button
+                  type="button"
+                  onClick={handlePairNewDevice}
+                  disabled={pairStatus === 'pairing'}
+                  className="px-4 py-2 rounded-lg bg-[#1C1917] hover:bg-[#334155] text-white font-mono text-xs font-bold disabled:opacity-60"
+                >
+                  {pairStatus === 'pairing' ? 'Pairing…' : 'Pair'}
+                </button>
+              </div>
+              {pairStatus === 'failed' && pairMessage && (
+                <p className="text-xs font-mono font-bold text-[#DC2626]">✕ {pairMessage}</p>
+              )}
+            </div>
+          )}
+          {pairStatus === 'paired' && pairMessage && (
+            <p className="text-xs font-mono font-bold text-[#16A34A]">✓ {pairMessage}</p>
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono text-center">
             <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">

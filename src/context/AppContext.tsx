@@ -568,7 +568,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const activeBooking = bookings.find(b => b.status === 'active') || null;
+  const activeBooking = bookings.find(b => b.status === 'active' && b.driverId === currentUser?.id) || null;
 
   const addChargerListing = (
     newChargerData: Omit<ChargerListing, 'id' | 'createdAt' | 'status' | 'listingStatus'>
